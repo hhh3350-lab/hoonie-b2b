@@ -189,8 +189,10 @@ function orderCardHtml(o){
   if (o.items && o.items.length){
     h += '<div class="oitems">';
     o.items.forEach(function(it){
-      h += '<div class="oitem"><span>' + esc(it.name || "") + ' <i>' + esc(it.unit || "") + '</i> × ' + Number(it.qty || 0) + '</span>'
-        + '<b>' + money(it.sum || 0) + '원</b></div>';
+      h += '<div class="oitem' + (it.excluded ? ' excluded' : '') + '"><span>' + esc(it.name || "") + ' <i>' + esc(it.unit || "") + '</i> × ' + Number(it.qty || 0)
+        + (it.priceType === "estimate" ? ' <em>예상 단가</em>' : '')
+        + (it.excluded ? '<small>가격 초과로 제외' + (it.maxPrice ? ' · 최고 ' + money(it.maxPrice) + '원' : '') + '</small>' : '')
+        + '</span><b>' + (it.excluded ? '제외' : money(it.sum || 0) + '원') + '</b></div>';
     });
     h += '</div>';
   }
@@ -206,13 +208,21 @@ function renderOrders(){
   var box = $("#orderList");
   if (!box) return;
   var list = filterList();
+  var priceIssues = state.orders.filter(function(o){
+    return o.items && o.items.some(function(it){ return it && it.excluded && it.excludeReason === "가격 초과로 제외"; });
+  });
+  var alertHtml = priceIssues.length ? '<section class="price-alert"><b>⚠️ 가격 확인 필요 ' + priceIssues.length + '건</b><p>확정 단가가 거래처의 최고가를 넘어 해당 품목을 주문 금액에서 제외했습니다.</p>'
+    + priceIssues.map(function(o){
+        var names = o.items.filter(function(it){ return it && it.excluded && it.excludeReason === "가격 초과로 제외"; }).map(function(it){ return esc(it.name || "품목"); }).join(" · ");
+        return '<div><strong>' + esc(o.shopName || o.name || "상호 없음") + '</strong> · ' + esc(o.no || "") + ' — ' + names + '</div>';
+      }).join("") + '</section>' : '';
   if (!list.length){
-    box.innerHTML = '<div class="oempty"><span>🧺</span><b>주문이 없습니다</b>'
+    box.innerHTML = alertHtml + '<div class="oempty"><span>🧺</span><b>주문이 없습니다</b>'
       + '<p>' + (state.filter === "all"
           ? "손님이 식자재 주문 화면에서 주문하면 여기로 들어옵니다."
           : "이 조건에 맞는 주문이 없습니다. 위의 <b>전체</b>를 눌러 보세요.") + '</p></div>';
   } else {
-    var h = "";
+    var h = alertHtml;
     list.forEach(function(o){ h += orderCardHtml(o); });
     box.innerHTML = h;
   }
@@ -426,7 +436,7 @@ function prodHit(p, q){
 }
 function prodEdited(id){
   var o = catalogOverrides[id];
-  return !!(o && (o.name != null || o.unit != null || o.price != null || o.soldout != null));
+  return !!(o && (o.name != null || o.unit != null || o.price != null || o.soldout != null || o.priceType != null || o.validUntil != null || o.maxPrice != null || o.anyPrice != null));
 }
 function prodFormHtml(p){
   return '<div class="pm-form" data-form="' + esc(p.id) + '">'
@@ -436,6 +446,10 @@ function prodFormHtml(p){
     +   '<input type="text" data-pmf="unit" value="' + esc(p.unit) + '" maxlength="60" list="pmUnits" autocomplete="off" placeholder="예) 5kg · 국내산 A급"></label>'
     + '<label class="pm-f"><span>가격 (원)</span>'
     +   '<input type="number" data-pmf="price" inputmode="numeric" min="0" step="100" value="' + esc(p.price) + '"></label>'
+    + '<label class="pm-f"><span>단가 종류</span><select data-pmf="priceType"><option value="fixed"' + (p.priceType !== "estimate" ? ' selected' : '') + '>확정</option><option value="estimate"' + (p.priceType === "estimate" ? ' selected' : '') + '>예상</option></select></label>'
+    + '<label class="pm-f"><span>유효 날짜 <i>확정 단가일 때 선택</i></span><input type="date" data-pmf="validUntil" value="' + esc(p.validUntil || '') + '"></label>'
+    + '<label class="pm-f"><span>최고 단가 기본값 (원) <i>비우면 제한 없음</i></span><input type="number" data-pmf="maxPrice" inputmode="numeric" min="1" step="100" value="' + (p.maxPrice == null ? '' : esc(p.maxPrice)) + '" placeholder="제한 없음"></label>'
+    + '<label class="pm-sale"><input type="checkbox" data-pmf="anyPrice"' + (p.anyPrice ? ' checked' : '') + '><span>무조건 수령 기본값 <i>단가와 관계없이 접수</i></span></label>'
     + '<label class="pm-sale"><input type="checkbox" data-pmf="onsale"' + (p.soldout ? "" : " checked") + '><span>판매 중 <i>체크를 풀면 품절</i></span></label>'
     + '<div class="pm-acts">'
     +   '<button class="ok" type="button" data-pm="save" data-pid="' + esc(p.id) + '">저장</button>'
@@ -450,6 +464,8 @@ function prodRowHtml(p){
     +     '<div class="pm-t"><b>' + esc(p.name) + '</b><em class="pm-unit">' + esc(p.unit) + '</em></div>'
     +     '<div class="pm-meta"><span class="pm-price">' + money(p.price) + '원</span>'
     +       (p.soldout ? '<span class="pm-off">품절</span>' : '<span class="pm-on">판매중</span>')
+    +       '<span class="pm-kind ' + (p.priceType === "estimate" ? 'estimate' : 'fixed') + '">' + (p.priceType === "estimate" ? '예상' : '확정') + '</span>'
+    +       (p.validUntil ? '<span class="pm-date">~ ' + esc(p.validUntil) + '</span>' : '')
     +       (prodEdited(p.id) ? '<span class="pm-chg">수정됨</span>' : '')
     +       '<span class="pm-cat">' + esc(prodCatLabel(p)) + '</span></div>'
     +   '</div>'
@@ -479,16 +495,61 @@ function renderProdAdmin(){
   if (!box) return;
   var units = PROD_UNITS.map(function(u){ return '<option value="' + esc(u) + '"></option>'; }).join("");
   box.innerHTML = '<datalist id="pmUnits">' + units + '</datalist>'
-    + '<p class="pm-lead">품목의 <b>이름 · 용량(단위) · 가격 · 판매 여부</b>를 고칩니다. 저장하면 손님 화면에 바로 반영돼요.</p>'
+    + '<p class="pm-lead">단가를 <b>확정</b> 또는 <b>예상</b>으로 표시하고, 최고 단가·무조건 수령 기본값을 정할 수 있어요. 손님은 주문서에서 품목별 조건을 바꿀 수 있습니다.</p>'
     + '<input id="prodQ" class="pm-q" type="search" placeholder="품목 찾기 (예: 양파, 오이, 딸기)" value="' + esc(state.prodQ) + '" autocomplete="off">'
     + '<div id="prodRows"></div>';
   renderProdRows();
+}
+function repriceOpenOrders(ids){
+  var wanted = {};
+  ids.forEach(function(id){ wanted[id] = true; });
+  var result = { updated: 0, issues: 0, failed: 0 }, chain = Promise.resolve();
+  state.orders.slice().forEach(function(order){
+    var st = statusOf(order);
+    if (st !== "received" && st !== "delivering") return;
+    var next = JSON.parse(JSON.stringify(order)), changed = false, issueCount = 0, total = 0;
+    (next.items || []).forEach(function(it){
+      if (!it) return;
+      if (wanted[it.pid] && it.priceType === "estimate"){
+        var p = byId(it.pid);
+        if (p){
+          changed = true;
+          it.price = p.price;
+          it.priceType = "fixed";
+          it.validUntil = p.validUntil || "";
+          it.excluded = !it.anyPrice && Number(it.maxPrice) > 0 && p.price > Number(it.maxPrice);
+          it.excludeReason = it.excluded ? "가격 초과로 제외" : "";
+          it.sum = it.excluded ? 0 : p.price * Number(it.qty || 0);
+        }
+      }
+      if (it.excluded && it.excludeReason === "가격 초과로 제외") issueCount++;
+      if (!it.excluded) total += Number(it.sum != null ? it.sum : Number(it.price || 0) * Number(it.qty || 0));
+    });
+    if (!changed) return;
+    next.sub = total; next.total = total;
+    var payload = orderPayload(next, {});
+    chain = chain.then(function(){
+      return sbCall(SB_ORDERS + "?id=eq." + encodeURIComponent(order._id), {
+        method: "PATCH", headers: { "Prefer": "return=minimal" },
+        body: JSON.stringify({ data: payload, updated_at: new Date().toISOString() })
+      }).then(function(){
+        for (var i = 0; i < state.orders.length; i++) if (state.orders[i]._id === order._id){ state.orders[i] = next; break; }
+        result.updated++; result.issues += issueCount;
+      }).catch(function(){ result.failed++; });
+    });
+  });
+  return chain.then(function(){ return result; });
 }
 function prodPush(items, okMsg){
   if (state.prodSaving) return;
   state.prodSaving = true;
   var updatedAt = Date.now();
   var value = { v: 1, updatedAt: updatedAt, items: items };
+  var becameFixed = [];
+  PRODUCTS.forEach(function(p){
+    var next = items[p.id] || {};
+    if (p.priceType === "estimate" && next.priceType !== "estimate") becameFixed.push(p.id);
+  });
   var btn = document.querySelector('.pm-form [data-pm="save"]');
   if (btn){ btn.disabled = true; btn.textContent = "저장 중…"; }
   sbCall("app_state", {
@@ -501,6 +562,15 @@ function prodPush(items, okMsg){
     state.prodSaving = false;
     state.prodEdit = null;
     renderProdAdmin();
+    if (becameFixed.length){
+      toast(okMsg + " · 단가 반영 후 주문을 확인합니다");
+      return pullOrders().then(function(){ return repriceOpenOrders(becameFixed); }).then(function(result){
+        renderOrders(); renderNums();
+        toast(okMsg + " · 손님 화면 반영 · 재계산 " + result.updated + "건"
+          + (result.issues ? " · 가격 초과 " + result.issues + "건 확인" : "")
+          + (result.failed ? " · 저장 실패 " + result.failed + "건" : ""));
+      });
+    }
     toast(okMsg + " · 손님 화면에 바로 반영돼요");
   }).catch(function(e){
     state.prodSaving = false;
@@ -517,11 +587,21 @@ function prodSave(id){
   var price = Number(String((f.querySelector('[data-pmf="price"]') || {}).value || "").replace(/[^0-9]/g, ""));
   var onsaleEl = f.querySelector('[data-pmf="onsale"]');
   var onsale = onsaleEl ? !!onsaleEl.checked : true;
+  var priceTypeEl = f.querySelector('[data-pmf="priceType"]');
+  var validUntilEl = f.querySelector('[data-pmf="validUntil"]');
+  var maxPriceEl = f.querySelector('[data-pmf="maxPrice"]');
+  var anyPriceEl = f.querySelector('[data-pmf="anyPrice"]');
+  var maxPrice = Number(maxPriceEl ? maxPriceEl.value : "");
   if (!name){ toast("이름을 적어 주세요"); return; }
   if (!(price > 0)){ toast("가격을 숫자로 적어 주세요"); return; }
+  if (maxPriceEl && maxPriceEl.value && (!(maxPrice > 0) || !isFinite(maxPrice))){ toast("최고 단가를 확인해 주세요"); return; }
   var items = {};
   for (var k in catalogOverrides) items[k] = catalogOverrides[k];
-  items[id] = { name: name, unit: unit, price: price, soldout: !onsale };
+  items[id] = { name: name, unit: unit, price: price, soldout: !onsale,
+    priceType: priceTypeEl && priceTypeEl.value === "estimate" ? "estimate" : "fixed",
+    validUntil: validUntilEl ? validUntilEl.value : "",
+    maxPrice: maxPriceEl && maxPriceEl.value ? Math.round(maxPrice) : null,
+    anyPrice: !!(anyPriceEl && anyPriceEl.checked) };
   prodPush(items, "저장했어요");
 }
 function prodResetDefault(id){

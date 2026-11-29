@@ -115,6 +115,10 @@ body.hasbar{padding-bottom:88px}
 .punit{margin:0;align-self:flex-start;max-width:100%;font-size:11.5px;font-weight:700;color:#4B5A70;background:#F1F4F8;
   border-radius:6px;padding:3px 7px;letter-spacing:-.2px;line-height:1.35}
 .pname{margin:7px 0 0;font-size:16px;line-height:1.3;font-weight:800;letter-spacing:-.5px}
+.price-kind{display:inline-flex;align-items:center;vertical-align:2px;border-radius:999px;padding:3px 7px;font-size:10.5px;font-weight:800;letter-spacing:-.2px;white-space:nowrap}
+.price-kind.fixed{color:#166534;background:#DCFCE7}
+.price-kind.estimate{color:#92400E;background:#FEF3C7}
+.price-note{margin:4px 0 0;font-size:11.5px;font-weight:700;color:#9A6700;line-height:1.4;letter-spacing:-.2px}
 .pdesc{margin:3px 0 0;font-size:11.5px;color:#B45309;letter-spacing:-.2px}
 .pbottom{display:flex;align-items:flex-end;justify-content:space-between;gap:8px;margin-top:auto;padding-top:8px}
 .pprice{font-size:20px;font-weight:800;letter-spacing:-.9px;line-height:1.1;white-space:nowrap}
@@ -199,6 +203,7 @@ body.hasbar{padding-bottom:88px}
 .stp.sm button{width:32px;font-size:16px}
 .stp.sm b{font-size:14px}
 .csum{margin-left:auto;font-size:15.5px;font-weight:800;letter-spacing:-.4px}
+.excluded-note{font-size:11.5px;font-weight:800;color:#B42318;white-space:nowrap}
 .cdel{position:absolute;right:10px;top:10px;width:28px;height:28px;border-radius:50%;background:#F1F4F8;color:#8A94A3;font-size:12px;display:grid;place-items:center}
 .csum-box{margin:0 12px;background:#fff;border:1px solid var(--line);border-radius:14px;padding:13px 14px;box-shadow:var(--sh-card)}
 .srow{display:flex;align-items:baseline;justify-content:space-between;gap:10px;font-size:13px;color:var(--ink2);padding:3px 0}
@@ -232,6 +237,13 @@ body.hasbar{padding-bottom:88px}
 .ckline .n{color:var(--ink2);min-width:0}
 .ckline .n i{font-style:normal;color:var(--ink3);font-size:12px}
 .ckline b{font-weight:800;white-space:nowrap}
+.ckline.ck-excluded{color:#B42318;background:#FEF3F2;border-radius:8px;padding:7px 8px}
+.ck-price-note{margin:0 0 5px;font-size:11px}
+.item-condition{display:grid;grid-template-columns:minmax(120px,1fr) minmax(150px,1.2fr);gap:8px;align-items:end;padding:7px 0 11px;border-bottom:1px solid var(--line2)}
+.condition-max{display:block;min-width:0;font-size:11.5px;font-weight:800;color:var(--ink2)}
+.condition-max input{display:block;width:100%;height:44px;margin-top:4px;border:1.5px solid #DCE3EC;border-radius:10px;padding:0 9px;font-size:16px;font-weight:700;color:var(--ink);background:#fff}
+.condition-any{display:flex;align-items:center;gap:7px;min-height:44px;font-size:12px;font-weight:800;color:var(--ink2);line-height:1.3}
+.condition-any input{width:20px;height:20px;flex:0 0 20px;accent-color:#15803D}
 .cktot{border-top:1px solid var(--line);margin-top:6px;padding-top:8px}
 .field{margin-bottom:12px}
 .field:last-child{margin-bottom:0}
@@ -281,6 +293,8 @@ body.hasbar{padding-bottom:88px}
 .ditems{margin-top:8px;padding-top:8px;border-top:1px solid var(--line)}
 .dit{display:flex;align-items:baseline;justify-content:space-between;gap:10px;padding:4px 0;font-size:12.5px;color:var(--ink2)}
 .dit i{font-style:normal;color:var(--ink3);font-size:11.5px}
+.dit.excluded{color:#B42318}
+.dit small{display:block;margin-top:2px;font-size:11px;font-weight:800}
 .dit b{font-weight:800;white-space:nowrap;color:var(--ink)}
 .dtotal{display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin-top:9px;padding-top:9px;border-top:1px solid var(--line);font-size:13px;color:var(--ink2)}
 .dtotal b{font-size:18px;font-weight:800;letter-spacing:-.5px;color:var(--ink)}

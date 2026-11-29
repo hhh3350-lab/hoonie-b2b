@@ -5,6 +5,7 @@
 
 var CART_KEY = "hoonie_bulk_cart_v1";
 var CUST_KEY = "hoonie_bulk_customer_v1";
+var COND_KEY = "hoonie_bulk_item_conditions_v1";
 var LAST_KEY = "hoonie_cafe_last_order_v1";   /* 이 기기에서 마지막으로 보낸 주문 품목 — '지난 주문 그대로 담기' */
 /* 배달 쉬는 요일 (0=일요일) — 사장님 확인 전 기본값: 일요일 쉼 */
 var NO_DELIVERY_DAYS = [0];
@@ -13,7 +14,7 @@ var IND_KEY = "hoonie_cafe_industry_v1";      /* 이 기기에서 고른 업종 
 var FREQ_KEY = "hoonie_cafe_freq_v1";         /* 이 기기에서 주문한 품목 횟수 — '자주 주문하는 상품' */
 var RECO_SHOW = 8;                             /* 추천 처음에 보여 주는 개수 (더 보기로 전부) */
 
-var state = { group: "all", q: "", cart: {}, view: "shop", order: null, biz: null, ind: "", recoAll: false };
+var state = { group: "all", q: "", cart: {}, view: "shop", order: null, biz: null, ind: "", recoAll: false, conditions: {} };
 
 /* ────────────────────────────────────────────────
    1. 장바구니 저장 · 계산
@@ -37,9 +38,39 @@ function cartLines(){
   var out = [];
   for (var id in state.cart){
     var p = byId(id);
-    if (p && !p.soldout && state.cart[id] > 0) out.push({ p: p, qty: state.cart[id], sum: p.price * state.cart[id] });
+    if (p && !p.soldout && state.cart[id] > 0){
+      var condition = itemCondition(p), fullSum = p.price * state.cart[id];
+      var excluded = !condition.anyPrice && condition.maxPrice != null && p.price > condition.maxPrice;
+      out.push({ p: p, qty: state.cart[id], price: p.price, fullSum: fullSum, sum: excluded ? 0 : fullSum,
+        condition: condition, excluded: excluded });
+    }
   }
   return out;
+}
+function conditionStorageKey(){
+  var biz = state.biz && String(state.biz.bizNo || "").replace(/[^0-9]/g, "");
+  return COND_KEY + (biz ? "_" + biz : "");
+}
+function loadItemConditions(){
+  try {
+    var d = JSON.parse(localStorage.getItem(conditionStorageKey()) || "{}");
+    state.conditions = d && typeof d === "object" ? d : {};
+  } catch(e){ state.conditions = {}; }
+}
+function itemCondition(p){
+  var saved = state.conditions && state.conditions[p.id];
+  if (saved && typeof saved === "object"){
+    var n = Number(saved.maxPrice);
+    return { maxPrice: saved.maxPrice != null && String(saved.maxPrice).trim() !== "" && isFinite(n) && n > 0 ? Math.round(n) : null,
+      anyPrice: saved.anyPrice === true };
+  }
+  return { maxPrice: p.maxPrice == null ? null : p.maxPrice, anyPrice: p.anyPrice === true };
+}
+function saveItemCondition(id, maxPrice, anyPrice){
+  var n = Number(maxPrice);
+  state.conditions[id] = { maxPrice: String(maxPrice || "").trim() && isFinite(n) && n > 0 ? Math.round(n) : null,
+    anyPrice: !!anyPrice };
+  try { localStorage.setItem(conditionStorageKey(), JSON.stringify(state.conditions)); } catch(e) {}
 }
 function cartCount(){
   var n = 0;
@@ -137,7 +168,8 @@ function prodRowHtml(p){
     + thumbHtml(p)
     + '<div class="pleft">'
     +   '<p class="punit">' + esc(p.unit) + '</p>'
-    +   '<h3 class="pname">' + esc(p.name) + '</h3>'
+    +   '<h3 class="pname">' + esc(p.name) + ' <span class="price-kind ' + (p.priceType === "estimate" ? 'estimate' : 'fixed') + '">' + (p.priceType === "estimate" ? '예상' : '확정') + '</span></h3>'
+    +   (p.priceType === "estimate" ? '<p class="price-note">예상 단가, 확정 후 안내</p>' : (p.validUntil ? '<p class="price-note">' + esc(p.validUntil) + ' 납품분까지 유효</p>' : ''))
     +   (p.desc ? '<p class="pdesc">' + esc(p.desc) + '</p>' : '')
     +   '<div class="pbottom">'
     +     '<div class="pprice">' + money(p.price) + '<span>원</span></div>'
@@ -423,9 +455,10 @@ function renderCart(){
       +   '<div class="cinfo">'
       +     '<h3>' + esc(l.p.name) + '</h3>'
       +     '<p class="cunit">' + esc(l.p.unit) + '</p>'
+      +     (l.p.priceType === "estimate" ? '<p class="price-note">예상 단가, 확정 후 안내</p>' : '')
       +     '<div class="cbot">'
       +       stepperHtml(l.p.id, l.qty, "sm")
-      +       '<b class="csum">' + money(l.sum) + '원</b>'
+      +       '<b class="csum">' + (l.excluded ? '<span class="excluded-note">가격 초과로 제외</span>' : money(l.sum) + '원') + '</b>'
       +     '</div>'
       +   '</div>'
       +   '<button type="button" class="cdel" data-del aria-label="' + esc(l.p.name) + ' 빼기">✕</button>'
@@ -496,8 +529,16 @@ function renderCheckout(){
 
   var h = "";
   lines.forEach(function(l){
-    h += '<div class="ckline"><span class="n">' + esc(l.p.name) + ' <i>' + esc(l.p.unit) + '</i> × ' + l.qty + '</span>'
-      + '<b>' + money(l.sum) + '원</b></div>';
+    var cond = l.condition;
+    h += '<div class="ckline ' + (l.excluded ? 'ck-excluded' : '') + '"><span class="n">' + esc(l.p.name) + ' <i>' + esc(l.p.unit) + '</i> × ' + l.qty + '</span>'
+      + '<b>' + (l.excluded ? '가격 초과로 제외' : money(l.sum) + '원') + '</b></div>'
+      + (l.p.priceType === "estimate" ? '<p class="price-note ck-price-note">예상 단가, 확정 후 안내 · 현재 ' + money(l.price) + '원</p>' : '')
+      + '<div class="item-condition" data-condition="' + esc(l.p.id) + '">'
+      +   '<label class="condition-max">최고 단가 제한 (선택)'
+      +     '<input type="number" inputmode="numeric" min="1" step="100" data-max-price="' + esc(l.p.id) + '" value="' + (cond.maxPrice == null ? '' : esc(cond.maxPrice)) + '" placeholder="제한 없음">'
+      +   '</label>'
+      +   '<label class="condition-any"><input type="checkbox" data-any-price="' + esc(l.p.id) + '"' + (cond.anyPrice ? ' checked' : '') + '> 단가와 관계없이 수령</label>'
+      + '</div>';
   });
   $("#ckLines").innerHTML = h;
   $("#ckSub").textContent = money(sum) + "원";
@@ -671,7 +712,9 @@ function placeOrder(f){
     return {
       pid: l.p.id, oi: 0, qty: l.qty,
       name: l.p.name, unit: l.p.unit, opt: "",
-      price: l.p.price, sum: l.sum
+      price: l.price, sum: l.sum, priceType: l.p.priceType === "estimate" ? "estimate" : "fixed",
+      validUntil: l.p.validUntil || "", maxPrice: l.condition.maxPrice, anyPrice: l.condition.anyPrice,
+      excluded: l.excluded, excludeReason: l.excluded ? "가격 초과로 제외" : ""
     };
   });
 
@@ -753,8 +796,9 @@ function renderDone(ord, saved){
     + (ord.receiptNo ? '<div class="drow"><span>증빙</span><b>' + esc(ord.receiptLabel) + ' ' + esc(ord.receiptNo) + (ord.taxEmail ? ' · ' + esc(ord.taxEmail) : '') + '</b></div>' : '')
     + '<div class="ditems">';
   ord.items.forEach(function(it){
-    h += '<div class="dit"><span>' + esc(it.name) + ' <i>' + esc(it.unit) + '</i> × ' + it.qty + '</span>'
-      + '<b>' + money(it.sum) + '원</b></div>';
+    h += '<div class="dit' + (it.excluded ? ' excluded' : '') + '"><span>' + esc(it.name) + ' <i>' + esc(it.unit) + '</i> × ' + it.qty
+      + (it.excluded ? '<small>가격 초과로 제외</small>' : '') + '</span>'
+      + '<b>' + (it.excluded ? '제외' : money(it.sum) + '원') + '</b></div>';
   });
   h += '</div>'
     + '<div class="dtotal"><span>입금할 금액</span><b>' + money(ord.total) + '원</b></div>'
@@ -883,6 +927,7 @@ function applyBizToForm(biz){
 
 function enterShop(biz, fresh){
   state.biz = biz || null;
+  loadItemConditions();
   $("#viewGate").hidden = true;
   loadCustomer();
   renderTimeOptions();
@@ -966,6 +1011,14 @@ function wireShop(){
     setView("checkout");
   });
   $("#ckBack").addEventListener("click", function(){ renderCart(); setView("cart"); });
+  $("#ckLines").addEventListener("change", function(e){
+    var id = e.target.getAttribute("data-max-price") || e.target.getAttribute("data-any-price");
+    if (!id) return;
+    var maxEl = document.querySelector('[data-max-price="' + id + '"]');
+    var anyEl = document.querySelector('[data-any-price="' + id + '"]');
+    saveItemCondition(id, maxEl ? maxEl.value : "", anyEl ? anyEl.checked : false);
+    renderCart(); renderCheckout(); updateCartbar();
+  });
   $("#payBtn").addEventListener("click", submitOrder);
 
   /* 주문서 입력 */

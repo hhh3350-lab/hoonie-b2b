@@ -235,12 +235,14 @@ PRODUCTS = PRODUCTS.map(function(p, i){ return { p: p, i: i }; })
    저장 전에도 이 기기의 마지막 수정값(localStorage)을 먼저 씁니다. */
 var CATALOG_DB_KEY = "bangok_catalog_v1";     /* 소매몰(retail_catalog)·업종추천(bangok_recommend_v1)과 겹치지 않는 이름 */
 var CATALOG_CACHE_KEY = "hoonie_bulk_catalog_v1";
-var catalogOverrides = {};                     /* id → {name, unit, price, soldout} */
+var catalogOverrides = {};                     /* id → 수정된 품목 값 */
 var catalogUpdatedAt = 0;
 
 /* 기본값 — '기본값으로' 되돌릴 때와 덮어쓰기를 걷어낼 때 씁니다 */
 PRODUCTS.forEach(function(p){
   p._defName = p.name; p._defUnit = p.unit; p._defPrice = p.price; p._defSoldout = !!p.soldout;
+  p.priceType = "fixed"; p.validUntil = ""; p.maxPrice = null; p.anyPrice = false;
+  p._defPriceType = p.priceType; p._defValidUntil = p.validUntil; p._defMaxPrice = p.maxPrice; p._defAnyPrice = p.anyPrice;
 });
 
 function catalogApply(items, updatedAt){
@@ -255,6 +257,11 @@ function catalogApply(items, updatedAt){
     p.unit = un || p._defUnit;
     p.price = (o.price != null && String(o.price).trim() !== "" && isFinite(pr) && pr >= 0) ? Math.round(pr) : p._defPrice;
     p.soldout = (o.soldout === true || o.soldout === false) ? o.soldout : p._defSoldout;
+    p.priceType = o.priceType === "estimate" ? "estimate" : "fixed";
+    p.validUntil = /^\d{4}-\d{2}-\d{2}$/.test(String(o.validUntil || "")) ? String(o.validUntil) : "";
+    var mp = Number(o.maxPrice);
+    p.maxPrice = o.maxPrice != null && String(o.maxPrice).trim() !== "" && isFinite(mp) && mp > 0 ? Math.round(mp) : null;
+    p.anyPrice = o.anyPrice === true;
   });
 }
 function catalogReadCache(){
@@ -284,6 +291,7 @@ function catalogRefresh(){
     if (!changed) return;
     if (typeof renderList === "function") renderList();
     if (typeof renderCart === "function") renderCart();
+    if (typeof renderCheckout === "function") renderCheckout();
     if (typeof updateCartbar === "function") updateCartbar();
     if (typeof renderProdAdmin === "function") renderProdAdmin();
   }).catch(function(){});
