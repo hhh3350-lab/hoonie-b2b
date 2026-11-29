@@ -28,6 +28,9 @@ APP_TITLE = "훈이네 소매몰 영수증 자동인쇄기"
 SUPABASE_URL = "https://hiulxicbowkffoxjtvye.supabase.co"
 SUPABASE_KEY = "sb_publishable_89p69vS6pSVQBJfImjKMrw__mvxKVg3"
 ORDERS_PATH = "/rest/v1/retail_orders?select=id,status,data,created_at&order=created_at.desc&limit=20"
+REPRINT_PATH = ("/rest/v1/retail_orders?select=id,status,data,created_at"
+                "&data-%3E%3EprintReq=not.is.null&order=updated_at.desc.nullslast&limit=10")
+REPRINT_MAX_AGE = 10 * 60  # 초: 관리자 화면에서 누른 지 10분 넘은 인쇄 요청은 무시
 POLL_INTERVAL = 5          # 초
 PORTS = [f"COM{i}" for i in range(1, 7)]
 BAUDS = ["9600", "115200"]
@@ -166,16 +169,23 @@ class SupabaseClient:
                 pass
         self.login()
 
-    def fetch_orders(self):
+    def _get(self, path):
         self.ensure_token()
         try:
-            return self._request("GET", ORDERS_PATH) or []
+            return self._request("GET", path) or []
         except SupabaseError as e:
             if "HTTP 401" in str(e) or "JWT" in str(e):
                 self.access_token = ""
                 self.ensure_token()
-                return self._request("GET", ORDERS_PATH) or []
+                return self._request("GET", path) or []
             raise
+
+    def fetch_orders(self):
+        return self._get(ORDERS_PATH)
+
+    def fetch_print_requests(self):
+        """관리자 화면 '🧾 가게 프린터로' 버튼으로 data.printReq 가 적힌 주문."""
+        return self._get(REPRINT_PATH)
 
 
 # ---------------------------------------------------------------- 주문 데이터 해석
@@ -333,6 +343,7 @@ def build_order_view(order):
         "request": to_text(find_key(d, "memo", "request", "note")),
         "items": items,
         "delivery_fee": fee,
+        "discount": (sub - total) if (total is not None and sub is not None and sub > total) else None,
         "total": total,
         "depositor": to_text(find_key(d, "depositor", "depositorName")),
         "pay_status": f"{pay} · {STATUS_LABEL.get(st, st)}",
@@ -382,7 +393,7 @@ def lr(left, right, width=LINE_WIDTH):
     return pad_r(left, width - dwidth(right)) + right
 
 
-def build_receipt(v, test=False):
+def build_receipt(v, test=False, reprint=False):
     out = bytearray(INIT)
     line = lambda s="": out.extend(enc(s) + b"\n")
     sep = lambda ch="-": line(ch * LINE_WIDTH)
@@ -394,6 +405,10 @@ def build_receipt(v, test=False):
     out += NORMAL + BOLD_OFF
     if test:
         line("*** 테스트 인쇄 ***")
+    if reprint:
+        out += BOLD_ON
+        line("*** 다시 인쇄 (관리자 요청) ***")
+        out += BOLD_OFF
     out += ALIGN_L
     sep("=")
     out += BOLD_ON + BIG_H
@@ -435,6 +450,8 @@ def build_receipt(v, test=False):
     sep()
     if v["delivery_fee"]:
         line(lr("배달비", won(v["delivery_fee"])))
+    if v.get("discount"):
+        line(lr("할인", "-" + won(v["discount"])))
     out += BOLD_ON + BIG_H
     line(lr("총 결제금액", won(v["total"]) or "-"))
     out += NORMAL + BOLD_OFF
@@ -537,6 +554,10 @@ class Watcher(threading.Thread):
             try:
                 orders = client.fetch_orders()
                 self.process(orders)
+                try:
+                    self.process_reprints(client.fetch_print_requests())
+                except SupabaseError as e:
+                    app.log(f"다시 인쇄 요청 확인 실패: {e}")
                 app.post("status", f"실행 중 · 대기 중 (마지막 확인 {datetime.now():%H:%M:%S})")
             except SupabaseError as e:
                 app.post("status", "실행 중 · 서버 오류 (재시도 대기)")
@@ -548,6 +569,37 @@ class Watcher(threading.Thread):
                 app.log_file(traceback.format_exc())
             self.stop_event.wait(POLL_INTERVAL)
         app.post("status", "정지됨")
+
+    def process_reprints(self, rows):
+        app = self.app
+        done = app.printed.setdefault("reprints", {})
+        for o in sorted(rows or [], key=lambda r: to_int(parse_data(r).get("printReq")) or 0):
+            if self.stop_event.is_set():
+                return
+            oid = str(o.get("id"))
+            req = to_int(parse_data(o).get("printReq")) or 0
+            if req <= int(done.get(oid, 0)):
+                continue
+            if abs(time.time() - req / 1000) > REPRINT_MAX_AGE:
+                done[oid] = req  # 오래된 요청은 기록만
+                app.save_printed()
+                continue
+            try:
+                view = build_order_view(o)
+                app.log(f"관리자 요청으로 다시 인쇄: {view['order_no']} ({view['name']})")
+                send_to_printer(app.port_var_value(), app.baud_var_value(),
+                                build_receipt(view, reprint=True), log=app.log)
+                done[oid] = req
+                app.save_printed()
+                app.post("last", f"{view['order_no']} (다시 인쇄 {datetime.now():%H:%M:%S})")
+            except PortBusyError as e:
+                app.log(f"⚠ {e} 5초 후 다시 시도합니다.")
+                app.post("alert", str(e))
+                return
+            except Exception as e:
+                app.log(f"⚠ 다시 인쇄 실패({oid}): {e}")
+                app.log_file(traceback.format_exc())
+                return
 
     def process(self, orders):
         app = self.app
@@ -739,6 +791,9 @@ def run_gui():
         def save_printed(self):
             with self.lock:
                 self.printed["ids"] = self.printed["ids"][-2000:]
+                rp = self.printed.get("reprints", {})
+                if len(rp) > 500:
+                    self.printed["reprints"] = dict(sorted(rp.items(), key=lambda kv: kv[1])[-300:])
                 save_json(PRINTED_FILE, self.printed)
 
         def mark_printed(self, oid):
