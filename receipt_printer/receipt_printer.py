@@ -34,7 +34,8 @@ REPRINT_MAX_AGE = 10 * 60  # 초: 관리자 화면에서 누른 지 10분 넘은
 POLL_INTERVAL = 5          # 초
 PORTS = [f"COM{i}" for i in range(1, 7)]
 BAUDS = ["9600", "115200"]
-LINE_WIDTH = 48            # 80mm, Font A(12x24) 기준 48칸
+LINE_WIDTH = 42            # 세우테크 80mm 실측 42칸 (가로 2배 글씨는 21칸)
+BIG_WIDTH = LINE_WIDTH // 2
 KST = timezone(timedelta(hours=9))
 CANCEL_WORDS = ("cancel", "취소", "refund", "환불")
 
@@ -356,7 +357,7 @@ ESC, GS, FS = b"\x1b", b"\x1d", b"\x1c"
 INIT = ESC + b"@" + FS + b"&" + ESC + b"R\x0d"   # 초기화 + 한글(2바이트) 모드 + 한국 문자셋
 ALIGN_L, ALIGN_C, ALIGN_R = ESC + b"a\x00", ESC + b"a\x01", ESC + b"a\x02"
 BOLD_ON, BOLD_OFF = ESC + b"E\x01", ESC + b"E\x00"
-BIG, BIG_H, NORMAL = GS + b"!\x11", GS + b"!\x01", GS + b"!\x00"
+BIG, BIG_H, NORMAL = GS + b"!\x11", GS + b"!\x01", GS + b"!\x00"   # BIG=가로·세로 2배(21칸), BIG_H=세로만 2배(42칸)
 CUT = ESC + b"d\x05" + GS + b"V\x42\x00"          # 5줄 이송 후 부분 컷
 
 
@@ -369,15 +370,28 @@ def dwidth(s):
 
 
 def wrap(s, width):
-    lines, cur = [], ""
-    for ch in s.replace("\r", ""):
-        if ch == "\n":
-            lines.append(cur); cur = ""; continue
-        if dwidth(cur + ch) > width:
-            lines.append(cur); cur = ch
-        else:
-            cur += ch
-    lines.append(cur)
+    """cp949 칸 수 기준 줄바꿈. 가능하면 띄어쓰기에서 끊고, 너무 긴 단어만 글자 단위로 자른다."""
+    lines = []
+    for para in s.replace("\r", "").split("\n"):
+        cur = ""
+        for word in para.split(" "):
+            cand = word if not cur else cur + " " + word
+            if dwidth(cand) <= width:
+                cur = cand
+                continue
+            if cur:
+                lines.append(cur)
+            cur = ""
+            while dwidth(word) > width:          # 한 단어가 한 줄보다 길 때
+                head = ""
+                for ch in word:
+                    if dwidth(head + ch) > width:
+                        break
+                    head += ch
+                lines.append(head)
+                word = word[len(head):]
+            cur = word
+        lines.append(cur)
     return lines
 
 
@@ -390,18 +404,53 @@ def pad_l(s, w):
 
 
 def lr(left, right, width=LINE_WIDTH):
+    """항목명은 왼쪽, 값은 오른쪽 정렬로 한 줄 (cp949 바이트 수 기준)."""
     return pad_r(left, width - dwidth(right)) + right
+
+
+def cut(s, width):
+    """앞에서부터 width 칸까지 자르고 (잘린 앞부분, 남은 뒷부분)."""
+    head = ""
+    for i, ch in enumerate(s):
+        if dwidth(head + ch) > width:
+            return head, s[i:]
+        head += ch
+    return head, ""
+
+
+def kv_lines(key, val, width=LINE_WIDTH):
+    """'입금자명            홍길동' 처럼 한 줄 좌우 정렬.
+    값이 길면 항목명 오른쪽 남는 칸 폭으로 줄바꿈하고 각 줄을 오른쪽 정렬."""
+    val = (val or "-").replace("\n", " ")
+    room = width - dwidth(key) - 1
+    if dwidth(val) <= room:
+        return [lr(key, val, width)]
+    chunks = wrap(val, room)
+    indent = " " * (dwidth(key) + 1)              # 둘째 줄부터는 값 시작 위치에 맞춤
+    return [pad_r(key, dwidth(key) + 1) + chunks[0]] + [indent + c for c in chunks[1:]]
+
+
+def item_lines(name, qty, amount, width=LINE_WIDTH):
+    """품명은 남는 칸만큼 자르고 나머지는 다음 줄로, 수량·금액은 오른쪽 정렬."""
+    QW, AW = 4, 11
+    right = pad_l(qty, QW) + pad_l(" " + amount, AW)   # 수량·금액 사이 최소 1칸
+    room = width - dwidth(right) - 1          # 품명과 수량 사이 최소 1칸
+    first, rest = cut(name, room)
+    lines = [pad_r(first, width - dwidth(right)) + right]
+    if rest:
+        lines += ["  " + x for x in wrap(rest, width - 2)]
+    return lines
 
 
 def build_receipt(v, test=False, reprint=False):
     out = bytearray(INIT)
     line = lambda s="": out.extend(enc(s) + b"\n")
     sep = lambda ch="-": line(ch * LINE_WIDTH)
-    label = lambda k, val: [line(x) for x in wrap(f"{k}: {val}", LINE_WIDTH)]
+    kv = lambda k, val: [line(x) for x in kv_lines(k, val)]
 
-    out += ALIGN_C + BOLD_ON + BIG
-    line("[훈이네과일야채")
-    line("소매몰 주문]")
+    out += ALIGN_C + BOLD_ON + BIG                  # 가로 2배: 21칸
+    line("[훈이네과일야채")                        # 15칸
+    line("소매몰 주문]")                           # 12칸
     out += NORMAL + BOLD_OFF
     if test:
         line("*** 테스트 인쇄 ***")
@@ -411,54 +460,55 @@ def build_receipt(v, test=False, reprint=False):
         out += BOLD_OFF
     out += ALIGN_L
     sep("=")
-    out += BOLD_ON + BIG_H
-    label("주문번호", v["order_no"])
+    out += BOLD_ON + BIG_H                          # 세로만 2배: 42칸 그대로
+    kv("주문번호", v["order_no"])
     out += NORMAL + BOLD_OFF
-    label("주문시각", v["time"])
+    kv("주문시각", v["time"])
     out += BOLD_ON + BIG_H
-    label("수령방식", v["delivery"])
+    kv("수령방식", v["delivery"])
     out += NORMAL + BOLD_OFF
     if v.get("slot"):
-        label("희망시간", v["slot"])
+        kv("희망시간", v["slot"])
     sep()
-    label("주문자", v["name"] or "-")
+    kv("주문자", v["name"])
     out += BOLD_ON
-    label("연락처", v["phone"] or "-")
+    kv("연락처", v["phone"])
     out += BOLD_OFF
     if v["delivery"] != "매장픽업" or v["address"]:
-        label("주소", v["address"] or "-")
+        kv("주소", v["address"])
     if v["door"]:
         out += BOLD_ON
-        label("공동현관", v["door"])
+        kv("공동현관", v["door"])
         out += BOLD_OFF
     if v["request"]:
-        label("요청사항", v["request"])
+        kv("요청사항", v["request"])
     sep()
 
-    # 품목: 품명(26) 수량(6) 금액(16)
-    NW, QW, AW = 26, 6, 16
-    line(pad_r("품명", NW) + pad_l("수량", QW) + pad_l("금액", AW))
+    line(lr("품명", pad_l("수량", 4) + pad_l("금액", 11)))
     sep()
     for it in v["items"]:
-        names = wrap(it["name"], NW)
         qty = "" if it["qty"] is None else str(it["qty"])
-        line(pad_r(names[0], NW) + pad_l(qty, QW) + pad_l(won(it["amount"]), AW))
-        for extra in names[1:]:
-            line("  " + extra)
+        for x in item_lines(it["name"], qty, won(it["amount"])):
+            line(x)
     if not v["items"]:
         line("(품목 정보 없음)")
     sep()
     if v["delivery_fee"]:
-        line(lr("배달비", won(v["delivery_fee"])))
+        kv("배달비", won(v["delivery_fee"]))
     if v.get("discount"):
-        line(lr("할인", "-" + won(v["discount"])))
-    out += BOLD_ON + BIG_H
-    line(lr("총 결제금액", won(v["total"]) or "-"))
+        kv("할인", "-" + won(v["discount"]))
+    total = won(v["total"]) or "-"
+    if dwidth("총 결제금액") + 1 + dwidth(total) <= BIG_WIDTH:
+        out += BOLD_ON + BIG                        # 가로 2배: 21칸 기준 좌우 정렬
+        line(lr("총 결제금액", total, BIG_WIDTH))
+    else:                                           # 21칸에 안 들어가면 세로 2배(42칸)
+        out += BOLD_ON + BIG_H
+        line(lr("총 결제금액", total))
     out += NORMAL + BOLD_OFF
-    line(lr("입금자명", v["depositor"] or "-"))
-    line(lr("결제상태", v["pay_status"] or "-"))
+    kv("입금자명", v["depositor"])
+    kv("결제상태", v["pay_status"])
     if v.get("receipt"):
-        label("현금영수증", v["receipt"])
+        kv("현금영수증", v["receipt"])
     sep("=")
     out += ALIGN_C
     line("출력: " + datetime.now(KST).strftime("%Y-%m-%d %H:%M:%S"))
