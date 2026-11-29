@@ -177,6 +177,8 @@ function orderCardHtml(o){
   h += rowHtml("받는 날", esc(o.slotLabel || o.eta || "—")
     + (o.slotPrev && o.slotPrev !== o.slotLabel ? ' <i class="oprev">(바꿈 · 원래 ' + esc(o.slotPrev) + ')</i>' : ''), "", "");
   if (o.bizNo) h += rowHtml("사업자", esc(o.bizNo), "", o.bizNo);
+  var indLb = o.industryLabel || ((typeof industryOf === "function" && industryOf(o.industry)) || {}).label;
+  if (indLb) h += rowHtml("업종", esc(indLb), "", "");
   if (o.receiptNo){
     h += rowHtml("증빙", esc((o.receiptLabel || o.receiptType || "") + " " + o.receiptNo + (o.taxEmail ? " · " + o.taxEmail : "")), "", o.receiptNo);
   }
@@ -410,6 +412,8 @@ function setTab(tab){
   $$("#tabs button").forEach(function(b){ b.classList.toggle("on", b.getAttribute("data-tab") === tab); });
   $("#tabOrders").hidden = tab !== "orders";
   $("#tabBlocked").hidden = tab !== "blocked";
+  var tr = $("#tabReco");
+  if (tr){ tr.hidden = tab !== "reco"; if (tab === "reco") showRecoAdmin(); }
   window.scrollTo(0, 0);
 }
 
@@ -510,6 +514,7 @@ function bindApp(){
 
   var logout = $("#logoutBtn");
   if (logout) logout.addEventListener("click", function(){ endAuth("로그아웃했어요."); });
+  bindRecoAdmin();
 }
 
 /* ── 시계 ───────────────────────────────────── */

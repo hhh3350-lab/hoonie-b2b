@@ -1,5 +1,7 @@
 /* app.js — 반곡점 카페·식당 납품 주문 화면 로직
-   구분 탭(딸기·과일·야채·계란두부) · 용도 칩 · 검색 · 장바구니 · 최소주문 5만 원 · 지난 주문 다시 담기 · 정기 납품 요청 · 주문서 · 주문 완료 */
+   업종 선택(추천 순서만) · 전체 통합 검색 · 업종 추천 · 업종 특가 · 자주 주문 · 분류 메뉴 · 장바구니 하나 ·
+   최소주문 5만 원 · 지난 주문 다시 담기 · 정기 납품 요청 · 주문서 · 주문 완료
+   ※ 업종은 '보여 주는 순서'만 바꿉니다. 어떤 업종이든 모든 상품을 검색·담기·주문할 수 있습니다. */
 
 var CART_KEY = "hoonie_bulk_cart_v1";
 var CUST_KEY = "hoonie_bulk_customer_v1";
@@ -7,7 +9,11 @@ var LAST_KEY = "hoonie_cafe_last_order_v1";   /* 이 기기에서 마지막으�
 /* 배달 쉬는 요일 (0=일요일) — 사장님 확인 전 기본값: 일요일 쉼 */
 var NO_DELIVERY_DAYS = [0];
 
-var state = { cat: "berry", use: "", q: "", cart: {}, view: "shop", order: null, biz: null };
+var IND_KEY = "hoonie_cafe_industry_v1";      /* 이 기기에서 고른 업종 (추천 순서만 바꿈) */
+var FREQ_KEY = "hoonie_cafe_freq_v1";         /* 이 기기에서 주문한 품목 횟수 — '자주 주문하는 상품' */
+var RECO_SHOW = 8;                             /* 추천 처음에 보여 주는 개수 (더 보기로 전부) */
+
+var state = { group: "all", q: "", cart: {}, view: "shop", order: null, biz: null, ind: "", recoAll: false };
 
 /* ────────────────────────────────────────────────
    1. 장바구니 저장 · 계산
@@ -76,7 +82,8 @@ function addToCart(id, delta){
 function norm(s){ return String(s == null ? "" : s).toLowerCase().replace(/\s+/g, ""); }
 function matches(p, q){
   if (!q) return true;
-  var hay = norm(p.name) + "|" + norm(p.unit) + "|" + norm(p.desc || "") + "|" + norm(p.id);
+  var g = groupDef(groupOfProduct(p));
+  var hay = norm(p.name) + "|" + norm(p.unit) + "|" + norm(p.desc || "") + "|" + norm(p.id) + "|" + norm(g ? g.label : "");
   return hay.indexOf(q) > -1;
 }
 /* 사진이 없는 품목의 타일 색 — 품목 성격(잎 · 열매 · 뿌리 · 버섯)에 맞는 색으로 정합니다
@@ -101,7 +108,7 @@ function thumbHtml(p, cls){
   } else {
     /* 품목별 색 타일 + 이모지 — 사진이 없어도 깨지지 않고 단정하게 보입니다 */
     tone = " tone t" + toneOf(p);
-    inner = '<span class="pemo" aria-hidden="true">' + (p.emoji || CATS[p.cat].emoji) + '</span>';
+    inner = '<span class="pemo" aria-hidden="true">' + (p.emoji || (CATS[p.cat] && CATS[p.cat].emoji) || "🥬") + '</span>';
   }
   var badge = "";
   if (!cls && p.badge){
@@ -143,25 +150,32 @@ function prodRowHtml(p){
     + '</div>'
     + '</article>';
 }
-function useOf(key){ for (var i = 0; i < USES.length; i++) if (USES[i].key === key) return USES[i]; return null; }
+function groupDef(key){ for (var i = 0; i < GROUPS.length; i++) if (GROUPS[i].key === key) return GROUPS[i]; return null; }
+/* 품절은 같은 순서 안에서 뒤로 (순서 자체는 그대로) */
+function availFirst(list){
+  return list.map(function(p, i){ return { p: p, i: i }; })
+    .sort(function(a, b){ return ((a.p.soldout ? 1 : 0) - (b.p.soldout ? 1 : 0)) || (a.i - b.i); })
+    .map(function(x){ return x.p; });
+}
+/* 6. 전체 식자재 목록 — 검색어가 있으면 업종·분류와 관계없이 전체 상품에서 찾습니다 */
 function renderList(){
-  var q = norm(state.q), all, title;
+  var q = norm(state.q), all, title, g = groupDef(state.group) || GROUPS[0];
   if (q){
     all = PRODUCTS;
-    title = "검색 결과";
-  } else if (state.use && useOf(state.use)){
-    var u = useOf(state.use);
-    all = PRODUCTS.filter(function(p){ return (p.use || []).indexOf(state.use) > -1; });
-    title = u.emoji + " " + u.label + "에 쓰는 품목";
+    title = "전체 상품 검색 결과";
+  } else if (g.key === "all"){
+    all = PRODUCTS;
+    title = "전체";
   } else {
-    all = PRODUCTS.filter(function(p){ return p.cat === state.cat; });
-    title = CATS[state.cat].label;
+    all = PRODUCTS.filter(function(p){ return groupOfProduct(p) === g.key; });
+    title = g.emoji + " " + g.label;
   }
-  var shown = all.filter(function(p){ return matches(p, q); });
+  var shown = availFirst(all.filter(function(p){ return matches(p, q); }));
 
   $("#listTitle").textContent = title;
   $("#listCount").textContent = shown.length + "개 품목" + (state.q ? " · ‘" + state.q + "’" : "");
-  renderUseChips();
+  renderTabs();
+  renderRecoSections();
 
   var box = $("#list"), empty = $("#empty");
   if (!shown.length){
@@ -183,25 +197,169 @@ function renderEmpty(){
     + '<div class="em-act"><button type="button" data-clear-q>검색어 지우고 전체 보기</button></div>';
   $("#empty").innerHTML = h;
 }
-/* 용도 칩 (케이크·디저트 / 음료·에이드 / 브런치·샐러드 / 식당 주방) */
-function renderUseChips(){
-  var box = $("#useChips");
+/* 상품 분류 메뉴 (업종과 별개) — 품목 수는 목록에서 직접 셉니다 */
+function renderTabs(){
+  var box = $("#tabs");
   if (!box) return;
-  var h = "";
-  USES.forEach(function(u){
-    var on = state.use === u.key && !state.q;
-    h += '<button type="button" data-use="' + u.key + '" class="' + (on ? "on" : "") + '" aria-pressed="' + on + '">'
-      + '<span aria-hidden="true">' + u.emoji + '</span>' + esc(u.label) + '</button>';
+  var searching = !!norm(state.q), h = "";
+  GROUPS.forEach(function(g){
+    var n = g.key === "all" ? PRODUCTS.length : PRODUCTS.filter(function(p){ return groupOfProduct(p) === g.key; }).length;
+    if (!n) return;
+    var on = !searching && state.group === g.key;
+    h += '<button type="button" role="tab" data-group="' + g.key + '" class="' + (on ? "on" : "") + '" aria-selected="' + on + '">'
+      + '<span aria-hidden="true">' + g.emoji + '</span>' + esc(g.label) + ' <em>' + n + '</em></button>';
   });
   box.innerHTML = h;
 }
-function setUse(key){
-  state.use = (state.use === key) ? "" : key;
+function switchGroup(key){
+  if (!groupDef(key)) return;
+  state.group = key;
   if (state.q){ state.q = ""; $("#q").value = ""; $("#qClear").hidden = true; }
-  $$("#tabs button").forEach(function(b){ b.classList.toggle("on", !state.use && b.getAttribute("data-cat") === state.cat); });
   renderList();
-  var sec = $(".listsec");
-  if (sec && sec.scrollIntoView) sec.scrollIntoView({ behavior: "smooth", block: "start" });
+  var on = $("#tabs .on");
+  if (on && on.scrollIntoView){ try { on.scrollIntoView({ block: "nearest", inline: "center", behavior: "smooth" }); } catch (e) {} }
+}
+
+/* ────────────────────────────────────────────────
+   2-1. 업종 — 추천·노출 순서만 바꿉니다 (구매 제한 없음 · 장바구니 그대로)
+   ──────────────────────────────────────────────── */
+function loadIndustry(){
+  var k = "";
+  try { k = localStorage.getItem(IND_KEY) || ""; } catch (e) {}
+  state.ind = industryOf(k) ? k : "";
+}
+function setIndustry(key){
+  var before = state.ind;
+  state.ind = industryOf(key) ? key : "";
+  state.recoAll = false;
+  try { if (state.ind) localStorage.setItem(IND_KEY, state.ind); else localStorage.removeItem(IND_KEY); } catch (e) {}
+  closeIndustrySheet();
+  renderIndustryBar();
+  renderList();             /* 장바구니(state.cart)는 건드리지 않습니다 */
+  updateCartbar();
+  if (before !== state.ind){
+    var ind = industryOf(state.ind);
+    toast((ind ? ind.short + " 추천으로 바꿨어요" : "업종 선택을 풀었어요") + " · 장바구니는 그대로예요");
+    var rs = $("#recSec");
+    if (ind && rs && rs.scrollIntoView) rs.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+}
+function renderIndustryBar(){
+  var box = $("#indBar");
+  if (!box) return;
+  var ind = industryOf(state.ind);
+  box.innerHTML = ind
+    ? '<span class="ib-t"><span class="ib-emo" aria-hidden="true">' + ind.emoji + '</span><b>' + esc(ind.label) + '</b> 추천 중</span>'
+      + '<button type="button" class="ib-btn" data-ind-open>업종 변경</button>'
+    : '<span class="ib-t"><span class="ib-emo" aria-hidden="true">🏪</span>업종을 고르면 <b>맞춤 추천</b>이 먼저 보여요</span>'
+      + '<button type="button" class="ib-btn on" data-ind-open>업종 고르기</button>';
+}
+function openIndustrySheet(){
+  var sh = $("#indSheet");
+  if (!sh) return;
+  var h = "";
+  INDUSTRIES.forEach(function(ind){
+    var on = state.ind === ind.key;
+    h += '<button type="button" data-ind="' + ind.key + '" class="' + (on ? "on" : "") + '" aria-pressed="' + on + '">'
+      + '<span class="is-emo" aria-hidden="true">' + ind.emoji + '</span><b>' + esc(ind.label) + '</b>'
+      + (on ? '<i>선택됨</i>' : '') + '</button>';
+  });
+  h += '<button type="button" data-ind="" class="none' + (state.ind ? '' : ' on') + '"><span class="is-emo" aria-hidden="true">🧺</span><b>선택 안 함</b><i>전체 상품만 보기</i></button>';
+  $("#indList").innerHTML = h;
+  sh.hidden = false;
+  document.body.classList.add("noscroll");
+}
+function closeIndustrySheet(){
+  var sh = $("#indSheet");
+  if (sh) sh.hidden = true;
+  document.body.classList.remove("noscroll");
+}
+
+/* 3·4·5. 업종 추천 · 업종 특가 · 자주 주문 — 검색 중에는 숨기고 검색 결과에 집중합니다 */
+function renderRecoSections(){
+  var searching = !!norm(state.q);
+  renderRecoSec(searching);
+  renderDealSec(searching);
+  renderFreqSec(searching);
+}
+function renderRecoSec(searching){
+  var box = $("#recSec");
+  if (!box) return;
+  if (searching){ box.hidden = true; return; }
+  box.hidden = false;
+  var ind = industryOf(state.ind);
+  if (!ind){
+    box.innerHTML = '<div class="rec-pick"><b>🏪 어떤 가게인지 고르시면</b><span>그 업종에서 많이 쓰는 식자재를 먼저 보여 드려요. 고르지 않아도 아래에서 모든 상품을 주문할 수 있어요.</span>'
+      + '<div class="rp-chips">' + INDUSTRIES.map(function(x){ return '<button type="button" data-ind="' + x.key + '"><span aria-hidden="true">' + x.emoji + '</span>' + esc(x.short) + '</button>'; }).join("") + '</div></div>';
+    return;
+  }
+  var list = availFirst(recoOrder(ind.key).map(byId).filter(Boolean));
+  var more = list.length - RECO_SHOW;
+  var shown = state.recoAll ? list : list.slice(0, RECO_SHOW);
+  var h = '<div class="rec-head"><h2>' + ind.emoji + ' ' + esc(ind.short) + ' 추천 식자재</h2><span>' + list.length + '개</span></div>'
+    + '<p class="rec-sub">추천은 순서만 바꿔 보여 드려요 · 다른 상품도 아래 전체 목록·검색에서 모두 주문할 수 있어요</p>';
+  shown.forEach(function(p){ h += prodRowHtml(p); });
+  if (more > 0) h += '<button type="button" class="rec-more" data-reco-more>' + (state.recoAll ? '추천 접기' : '추천 ' + more + '개 더 보기') + '</button>';
+  box.innerHTML = h;
+}
+function renderDealSec(searching){
+  var box = $("#dealSec");
+  if (!box) return;
+  var ind = industryOf(state.ind);
+  var list = (!searching && ind) ? availFirst(recoDeals(ind.key).map(byId).filter(Boolean)) : [];
+  box.hidden = !list.length;
+  if (!list.length){ box.innerHTML = ""; return; }
+  var h = '<div class="rec-head"><h2>🔥 ' + esc(ind.short) + ' 특가</h2><span>' + list.length + '개</span></div>';
+  list.forEach(function(p){ h += prodRowHtml(p); });
+  box.innerHTML = h;
+}
+
+/* 자주 주문하는 상품 — 이 기기에서 보낸 주문을 셉니다 (처음엔 지난 주문으로 채움) */
+function readFreq(){
+  var d = null;
+  try { d = JSON.parse(localStorage.getItem(FREQ_KEY) || "null"); } catch (e) { d = null; }
+  if (d && typeof d === "object" && !Array.isArray(d)) return d;
+  var out = {};
+  var last = null;
+  try { last = JSON.parse(localStorage.getItem(LAST_KEY) || "null"); } catch (e) { last = null; }
+  if (last && Array.isArray(last.items)){
+    last.items.forEach(function(it){ if (it && it.pid) out[it.pid] = { n: 1, q: Number(it.qty) || 0, at: Number(last.at) || 0 }; });
+  }
+  return out;
+}
+function bumpFreq(items, at){
+  var d = readFreq();
+  (items || []).forEach(function(it){
+    if (!it || !it.pid) return;
+    var x = d[it.pid] || { n: 0, q: 0, at: 0 };
+    x.n += 1; x.q += Number(it.qty) || 0; x.at = at || Date.now();
+    d[it.pid] = x;
+  });
+  var keys = Object.keys(d);
+  if (keys.length > 80){
+    keys.sort(function(a, b){ return (d[b].n - d[a].n) || (d[b].at - d[a].at); });
+    keys.slice(80).forEach(function(k){ delete d[k]; });
+  }
+  try { localStorage.setItem(FREQ_KEY, JSON.stringify(d)); } catch (e) {}
+}
+function freqProducts(){
+  var d = readFreq();
+  return Object.keys(d).filter(function(id){ return byId(id); })
+    .sort(function(a, b){ return (d[b].n - d[a].n) || (d[b].at - d[a].at); })
+    .slice(0, 8).map(byId);
+}
+function renderFreqSec(searching){
+  var box = $("#freqSec");
+  if (!box) return;
+  var list = searching ? [] : availFirst(freqProducts());
+  var items = lastOrderItems();
+  box.hidden = !list.length && !items.length;
+  if (box.hidden){ box.innerHTML = ""; return; }
+  var h = '<div class="rec-head"><h2>🔁 자주 주문하는 상품</h2><span>' + list.length + '개</span></div>';
+  if (items.length) h += '<div class="reobox in" id="reorderBox"></div>';
+  list.forEach(function(p){ h += prodRowHtml(p); });
+  box.innerHTML = h;
+  renderReorder();
 }
 
 /* ── 지난 주문 그대로 담기 (거래처는 매번 비슷하게 시킨다) ── */
@@ -539,6 +697,9 @@ function placeOrder(f){
     bizNo: state.biz.bizNo,
     bizCertName: state.biz.bizCertName,
     bizCertAttached: !!state.biz.bizCertAttached,
+    /* 업종 — 추천·집계용 기록일 뿐 주문 가능 상품과는 관계없음 */
+    industry: state.ind || "",
+    industryLabel: (industryOf(state.ind) || {}).label || "",
     items: items,
     status: "received", statusAt: now.getTime()
   };
@@ -559,9 +720,10 @@ function placeOrder(f){
     pushNewOrderAlert(ord);
     saveCustomer(f);
     try { localStorage.setItem(LAST_KEY, JSON.stringify({ at: ord.at, items: items.map(function(it){ return { pid: it.pid, qty: it.qty }; }) })); } catch (e) {}
-    renderReorder();
+    bumpFreq(items, ord.at);
     state.cart = {};
     saveCart();
+    renderList();
     updateCartbar();
   }
   pushOrder(ord).then(function(saved){ finish(saved); });
@@ -697,22 +859,6 @@ function updateCartbar(){
   var lab = $("#cbLabel");
   if (lab) lab.textContent = sum >= MIN_ORDER ? "장바구니 보기 · 무료배달" : "무료배달까지 " + money(MIN_ORDER - sum) + "원";
 }
-/* 탭의 품목 수는 목록에서 직접 셉니다 (품목을 늘려도 숫자가 어긋나지 않게) */
-function setTabCounts(){
-  $$("#tabs button").forEach(function(b){
-    var k = b.getAttribute("data-cat"), n = 0;
-    for (var i = 0; i < PRODUCTS.length; i++) if (PRODUCTS[i].cat === k) n++;
-    var em = b.querySelector("em");
-    if (em) em.textContent = n;
-  });
-}
-function switchCat(key){
-  if (!CATS[key]) return;
-  state.cat = key;
-  state.use = "";
-  $$("#tabs button").forEach(function(b){ b.classList.toggle("on", b.getAttribute("data-cat") === key); });
-  renderList();
-}
 function setQuery(v){
   state.q = v;
   $("#qClear").hidden = !v;
@@ -740,9 +886,12 @@ function enterShop(biz, fresh){
   $("#viewGate").hidden = true;
   loadCustomer();
   renderTimeOptions();
-  setTabCounts();
-  renderReorder();
+  loadIndustry();
+  renderIndustryBar();
+  recoReadCache();
   renderList();
+  /* 사장님이 정한 업종별 추천 순서를 받아 오면 다시 그립니다 (못 받으면 기본 순서 그대로) */
+  recoPull().then(function(changed){ if (changed && state.view === "shop") renderList(); });
   renderCart();
   renderCheckout();
   $("#cutoffNote").textContent = cutoffLabel();
@@ -781,8 +930,9 @@ function init(){
 
 function wireShop(){
   /* 상품 탭 */
-  $$("#tabs button").forEach(function(b){
-    b.addEventListener("click", function(){ switchCat(b.getAttribute("data-cat")); });
+  $("#tabs").addEventListener("click", function(e){
+    var b = e.target.closest ? e.target.closest("[data-group]") : null;
+    if (b) switchGroup(b.getAttribute("data-group"));
   });
 
   /* 검색 */
@@ -831,12 +981,15 @@ function wireShop(){
   /* 문서 전체에서 위임 처리 — 목록·장바구니가 다시 그려져도 그대로 동작 */
   document.addEventListener("click", function(e){
     var t = e.target;
-    var hit = t.closest ? t.closest("[data-add],[data-inc],[data-dec],[data-del],[data-switch],[data-clear-q],[data-go-shop],[data-new-order],[data-copy-account],[data-copy-order],[data-policy],[data-close-policy],[data-use],[data-reorder],[data-rday],[data-cat-go]") : null;
+    var hit = t.closest ? t.closest("[data-add],[data-inc],[data-dec],[data-del],[data-switch],[data-clear-q],[data-go-shop],[data-new-order],[data-copy-account],[data-copy-order],[data-policy],[data-close-policy],[data-reorder],[data-rday],[data-cat-go],[data-ind],[data-ind-open],[data-ind-close],[data-reco-more]") : null;
     if (!hit) return;
 
-    if (hit.hasAttribute("data-use")){ setUse(hit.getAttribute("data-use")); return; }
+    if (hit.hasAttribute("data-ind-open")){ openIndustrySheet(); return; }
+    if (hit.hasAttribute("data-ind-close")){ closeIndustrySheet(); return; }
+    if (hit.hasAttribute("data-ind")){ setIndustry(hit.getAttribute("data-ind")); return; }
+    if (hit.hasAttribute("data-reco-more")){ state.recoAll = !state.recoAll; renderRecoSections(); return; }
     if (hit.hasAttribute("data-reorder")){ reorderLast(); return; }
-    if (hit.hasAttribute("data-cat-go")){ switchCat(hit.getAttribute("data-cat-go")); var ls = $(".listsec"); if (ls && ls.scrollIntoView) ls.scrollIntoView({ behavior: "smooth", block: "start" }); return; }
+    if (hit.hasAttribute("data-cat-go")){ switchGroup(hit.getAttribute("data-cat-go")); var ls = $(".listsec"); if (ls && ls.scrollIntoView) ls.scrollIntoView({ behavior: "smooth", block: "start" }); return; }
     if (hit.hasAttribute("data-rday")){ hit.classList.toggle("on"); hit.setAttribute("aria-pressed", hit.classList.contains("on")); var rg = $("#fRegular"); if (rg && hit.classList.contains("on")) rg.checked = true; return; }
 
     if (hit.hasAttribute("data-policy")){ openPolicy(hit.getAttribute("data-policy")); return; }
@@ -850,7 +1003,7 @@ function wireShop(){
       setView("shop");
       return;
     }
-    if (hit.hasAttribute("data-switch")){ switchCat(hit.getAttribute("data-switch")); return; }
+    if (hit.hasAttribute("data-switch")){ switchGroup(hit.getAttribute("data-switch")); return; }
     if (hit.hasAttribute("data-clear-q")){ $("#q").value = ""; setQuery(""); return; }
 
     var row = hit.closest("[data-pid]");
@@ -870,7 +1023,7 @@ function wireShop(){
     });
   }
   document.addEventListener("keydown", function(e){
-    if (e.key === "Escape") closePolicy();
+    if (e.key === "Escape"){ closePolicy(); closeIndustrySheet(); }
   });
 }
 
