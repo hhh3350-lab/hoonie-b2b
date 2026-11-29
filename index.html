@@ -11,7 +11,7 @@
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
 <link rel="stylesheet" href="css/base.css?v=20261127-bangok1">
 <link rel="stylesheet" href="css/bulk.css?v=20261127-bangok1">
-<link rel="stylesheet" href="css/cafe.css?v=20261127-bangok1">
+<link rel="stylesheet" href="css/cafe.css?v=20261129-reco1">
 </head>
 <body>
 <div class="app">
@@ -105,12 +105,34 @@
       <span class="hdb-txt"><span class="hdb-ok" aria-hidden="true">✓</span> <b id="hdBizName">사업자 확인</b> · 사업자 확인됨</span>
       <button type="button" class="hdb-change" id="bizChange">사업자 변경</button>
     </div>
+    <!-- 1. 선택한 업종 · 업종 변경 (추천 순서만 바뀌고 모든 상품을 주문할 수 있어요) -->
+    <div class="hd-ind" id="indBar"></div>
+    <!-- 2. 전체 상품 통합 검색 (업종·분류와 관계없이 전체에서 찾음) -->
     <div class="hd-search">
       <span class="hd-ico" aria-hidden="true">🔍</span>
-      <input id="q" type="search" inputmode="search" enterkeyhint="search" autocapitalize="off" autocomplete="off" placeholder="품목 검색 (예: 딸기, 레몬, 양상추)" aria-label="품목 검색">
+      <input id="q" type="search" inputmode="search" enterkeyhint="search" autocapitalize="off" autocomplete="off" placeholder="전체 상품 검색 (예: 딸기, 양파, 두부)" aria-label="전체 상품 검색">
       <button class="hd-clear" id="qClear" type="button" aria-label="검색어 지우기" hidden>✕</button>
     </div>
   </header>
+
+  <!-- 3. 업종 추천 식자재 -->
+  <section class="recsec" id="recSec" aria-label="업종 추천 식자재"></section>
+  <!-- 4. 업종별 특가 (사장님이 고른 상품만 · 없으면 숨김) -->
+  <section class="recsec deal" id="dealSec" aria-label="업종별 특가" hidden></section>
+  <!-- 5. 자주 주문하는 상품 -->
+  <section class="recsec freq" id="freqSec" aria-label="자주 주문하는 상품" hidden></section>
+
+  <!-- 6. 전체 식자재 목록 · 상품 분류 메뉴 (업종 선택과 별개) -->
+  <section class="allsec" aria-label="전체 식자재">
+    <div class="allhead"><h2>전체 식자재</h2><span>업종과 관계없이 모든 상품을 주문할 수 있어요</span></div>
+    <nav class="gtabs" id="tabs" role="tablist" aria-label="상품 분류"></nav>
+  </section>
+
+  <section class="listsec">
+    <div class="lhead"><h2 id="listTitle">전체</h2><span class="n" id="listCount"></span></div>
+    <div id="list"></div>
+    <div class="empty" id="empty" hidden></div>
+  </section>
 
   <section class="hero cafe">
     <div class="hero-card">
@@ -119,8 +141,8 @@
       <p class="hero-sub">원주 반곡동 매장에서 매일 고른 딸기·과일을 카페 오픈 전 아침에 배달해 드려요.</p>
       <img class="hero-berry" src="img/fruit/strawberry.webp" alt="" aria-hidden="true" width="132" height="132">
       <div class="sizes two" role="list">
-        <button type="button" class="size" data-cat-go="berry" role="listitem"><b>3×4 · 500g</b><span>1팩 12,000원</span></button>
-        <button type="button" class="size" data-cat-go="berry" role="listitem"><b>스치딸기 1kg</b><span>22,000원</span></button>
+        <button type="button" class="size" data-cat-go="fruit" role="listitem"><b>3×4 · 500g</b><span>1팩 12,000원</span></button>
+        <button type="button" class="size" data-cat-go="fruit" role="listitem"><b>스치딸기 1kg</b><span>22,000원</span></button>
       </div>
       <ul class="facts">
         <li><span class="fi" aria-hidden="true">🛵</span><div><b>5만 원 이상 무료배달</b><span>원주 시내 · 품목 합산</span></div></li>
@@ -130,26 +152,6 @@
       </ul>
       <div class="cutoff" id="cutoffNote">밤 12시 마감</div>
     </div>
-  </section>
-
-  <div class="reobox" id="reorderBox" hidden></div>
-
-  <section class="usesec" aria-label="쓰임새로 찾기">
-    <p class="use-t">쓰임새로 찾기</p>
-    <div class="usechips" id="useChips"></div>
-  </section>
-
-  <nav class="tabs" id="tabs" role="tablist" aria-label="상품 구분">
-    <button type="button" data-cat="berry" class="on" role="tab">🍓 딸기 <em>6</em></button>
-    <button type="button" data-cat="fruit" role="tab">🍊 과일 <em>25</em></button>
-    <button type="button" data-cat="veg" role="tab">🥬 야채 <em>70</em></button>
-    <button type="button" data-cat="daily" role="tab">🥚 계란·두부 <em>6</em></button>
-  </nav>
-
-  <section class="listsec">
-    <div class="lhead"><h2 id="listTitle">딸기·베리</h2><span class="n" id="listCount">6개 품목</span></div>
-    <div id="list"></div>
-    <div class="empty" id="empty" hidden></div>
   </section>
 
   <div class="band"></div>
@@ -339,12 +341,23 @@
   </div>
 </div>
 
+<!-- 업종 고르기 — 추천·노출 순서만 바뀝니다 (장바구니·주문 가능 상품은 그대로) -->
+<div class="isheet" id="indSheet" role="dialog" aria-modal="true" aria-labelledby="indSheetT" hidden>
+  <div class="is-dim" data-ind-close></div>
+  <div class="is-card">
+    <h2 id="indSheetT">어떤 가게인가요?</h2>
+    <p class="is-sub">고르신 업종에 맞는 식자재를 먼저 보여 드려요.<br><b>업종과 관계없이 모든 상품을 주문할 수 있고, 장바구니도 그대로예요.</b></p>
+    <div class="is-list" id="indList"></div>
+    <button type="button" class="is-close" data-ind-close>닫기</button>
+  </div>
+</div>
 <div class="toast" id="toast"></div>
 </div>
 
 <script src="js/core.js?v=20261127-bangok1"></script>
 <script src="js/catalog.js?v=20261127-bangok1"></script>
+<script src="js/recommend.js?v=20261129-reco1"></script>
 <script src="js/gate.js?v=20261127-bangok1"></script>
-<script src="js/app.js?v=20261127-bangok1"></script>
+<script src="js/app.js?v=20261129-reco1"></script>
 </body>
 </html>
