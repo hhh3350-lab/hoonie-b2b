@@ -1,0 +1,48 @@
+name: Build HunsReceiptPrinter.exe
+
+on:
+  push:
+    paths:
+      - "receipt_printer/**"
+      - ".github/workflows/build-receipt-printer.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    strategy:
+      matrix:
+        include:
+          - arch: x64
+            suffix: ""
+          - arch: x86
+            suffix: "-32bit"
+    defaults:
+      run:
+        working-directory: receipt_printer
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          architecture: ${{ matrix.arch }}
+      - run: python -m pip install -r requirements.txt
+      - run: >
+          python -m PyInstaller --noconfirm --clean --onefile --noconsole
+          --name HunsReceiptPrinter${{ matrix.suffix }}
+          --hidden-import serial.tools.list_ports
+          receipt_printer.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: HunsReceiptPrinter${{ matrix.suffix }}
+          path: receipt_printer/dist/*.exe
+      - name: Publish to release (download without login)
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: receipt-printer-latest
+          name: 훈이네 영수증 자동인쇄기 (최신)
+          prerelease: true
+          files: receipt_printer/dist/*.exe
