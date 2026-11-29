@@ -72,7 +72,12 @@ var GROUP_OF = {
   /* 두부·콩나물·숙주 */
   "veg-tofu": "tofu", "veg-tofu-pan": "tofu", "veg-soy-sprouts": "tofu", "veg-curly-sprouts": "tofu", "veg-mung-sprouts": "tofu",
   /* 과일 (토마토는 과일 쪽에 둡니다) */
-  "fruit-tomato-1": "fruit", "veg-cherry-tomato": "fruit"
+  "fruit-tomato-1": "fruit", "veg-cherry-tomato": "fruit",
+  /* 11/29 추가 품목 */
+  "veg-chapchapi-big": "leafy", "veg-musun-m": "leafy", "veg-broccoli-kr": "leafy", "veg-celery-bunch": "leafy",
+  "veg-danggwi": "leafy", "veg-red-chard": "leafy", "veg-mixed-rose": "leafy", "veg-radicchio": "leafy", "veg-yuchae": "leafy",
+  "veg-chapchapi": "leafy", "veg-parsley-it": "pepper", "veg-chives-peeled": "allium", "veg-ggari-4kg": "pepper",
+  "veg-burdock-shred": "root", "veg-doraji": "root", "veg-shiitake-b": "mushroom"
   /* 그 밖: berry·fruit 구분 → 과일, 계란 → 계란, 나머지 야채(오이·호박·가지·단호박·찹찹이·고사리) → 기타 식자재 */
 };
 function groupOfProduct(p){

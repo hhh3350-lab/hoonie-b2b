@@ -120,92 +120,108 @@ var DESSERT_FRUITS = [
 
 /* 🥚 계란 — 임시 가격 (사장님 확정 전) */
 var EGGS = [
-  { id: "daily-egg-king", name: "왕란", unit: "30구 1판", price: 5800, img: "egg", badge: "인기", use: ["cake", "brunch", "kitchen"], desc: "베이킹·브런치 · 판 없이 알만" },
+  { id: "daily-egg-king", name: "왕란", unit: "30구 1판", price: 6000, img: "egg", badge: "행사중", use: ["cake", "brunch", "kitchen"], desc: "베이킹·브런치 · 판 없이 알만" },
+  { id: "daily-egg-special", name: "특란", unit: "30구 1판", price: 6000, emoji: "🥚", badge: "행사중" },
   { id: "daily-egg-king-5", name: "왕란", unit: "30구 × 5판", price: 28000, img: "egg", use: ["cake", "kitchen"], desc: "베이킹 대량 사용" }
 ];
 /* 🥬 야채 — 식자재몰 채소 목록 그대로 (식당·브런치 서브) */
 var BULK_VEGETABLES = [
   /* ── 기존 품목 (중량·개입만 보기 쉽게 덧붙임) ── */
-  { id: "veg-onion",          name: "양파",             unit: "15kg · 국내산 A급",        price: 23000, img: "onion", badge: "인기" },
-  { id: "veg-cabbage-green",  name: "양배추",           unit: "1망 · 3입 약 7kg",         price: 5900,  img: "cabbage_green" },
-  { id: "veg-garlic",         name: "깐마늘",           unit: "1kg",                      price: 9000,  img: "garlic_peeled", badge: "업소추천" },
-  { id: "veg-carrot",         name: "세척당근",         unit: "10kg 1박스 · 중국산",      price: 9300,  img: "carrot" },
-  { id: "veg-scallion",       name: "대파",             unit: "1관 · 약 4kg",             price: 7900,  img: "daepa", badge: "인기" },
-  { id: "veg-lettuce",        name: "양상추",           unit: "12수 1박스 · 약 6kg",      price: 15000, img: "lettuce", badge: "업소추천" },
-  { id: "veg-leaf-lettuce",   name: "상추",             unit: "4kg (1박스)",              price: 19900, img: "sangchu" },
-  { id: "veg-leaf-lettuce-2", name: "상추",             unit: "2kg (1박스)",              price: 11600, img: "sangchu", badge: "인기" },
-  { id: "veg-cabbage",        name: "배추",             unit: "1망 · 3입 약 6kg (55사이즈 중품)", price: 5000, img: "cabbage" },
+  { id: "veg-onion",          name: "양파",             unit: "15kg · 국내산 A급",        price: 23800, img: "onion", badge: "인기" },
+  { id: "veg-cabbage-green",  name: "양배추",           unit: "1망 · 3입 약 8kg",         price: 6800,  img: "cabbage_green" },
+  { id: "veg-garlic",         name: "깐마늘",           unit: "1kg",                      price: 9900,  img: "garlic_peeled", badge: "업소추천" },
+  { id: "veg-carrot",         name: "세척당근",         unit: "10kg 1박스 · 중국산",      price: 9900,  img: "carrot" },
+  { id: "veg-scallion",       name: "대파",             unit: "1관 · 약 4kg",             price: 3900,  img: "daepa", badge: "특가행사" },
+  { id: "veg-lettuce",        name: "양상추",           unit: "12수 1박스",      price: 30000, img: "lettuce", badge: "업소추천", priceType: "estimate", preorder: true, desc: "🕙 전날 오후 10시 이전 발주 상품" },
+  { id: "veg-leaf-lettuce",   name: "상추",             unit: "4kg (1박스)",              price: 26000, img: "sangchu" },
+  { id: "veg-leaf-lettuce-2", name: "상추",             unit: "2kg (1박스)",              price: 17000, img: "sangchu", badge: "인기", priceType: "estimate", preorder: true, desc: "🕙 전날 오후 10시 이전 발주 상품" },
+  { id: "veg-cabbage",        name: "배추",             unit: "1망 · 3입 약 6kg", price: 4000, img: "cabbage", badge: "특가행사" },
   { id: "veg-bell-pepper",    name: "피망",             unit: "1kg",                      price: 9900,  img: "bell_pepper" },
   { id: "veg-hot-pepper",     name: "청양고추",         unit: "1kg",                      price: 7500,  img: "cheongyang" },
-  { id: "veg-crunch-pepper",  name: "아삭이고추",       unit: "1kg",                      price: 8000,  img: "crunch_pepper" },
-  { id: "veg-enoki",          name: "팽이버섯",         unit: "1박스 · 30봉 약 4.5kg",    price: 9900,  img: "enoki" },
-  { id: "veg-potato-l",       name: "감자",             unit: "20kg · 대",                price: 27700, img: "potato", badge: "인기" },
-  { id: "veg-potato-xl",      name: "감자",             unit: "20kg · 왕특",              price: 36000, img: "potato" },
-  { id: "veg-potato-xxl",     name: "감자",             unit: "20kg · 왕왕",              price: 38000, img: "potato" },
-  { id: "veg-cucumber",       name: "백오이",           unit: "100개입 1박스",            price: 90000, img: "cucumber", badge: "업소추천" },
-  { id: "veg-chapchapi",      name: "찹찹이",           unit: "1kg",                      price: 13000, img: "chapchapi" },
-  { id: "veg-sweet-potato",   name: "고구마",           unit: "10kg · 튀김용",            price: 22800, img: "sweet_potato" },
-  { id: "veg-eggplant",       name: "가지",             unit: "1박스 · 10kg",             price: 20000, img: "eggplant" },
-  { id: "veg-squash",         name: "애호박",           unit: "20개입 1박스 · 약 6kg · 특", price: 20000, img: "aehobak" },
-  { id: "veg-oyster-mushroom",name: "느타리버섯",       unit: "2kg",                      price: 6000,  img: "oyster_mushroom" },
-  { id: "veg-baby-cabbage",   name: "알배기",           unit: "1박스 · 8kg · 상",         price: 13600, img: "baby_cabbage" },
-  { id: "veg-chicory",        name: "치커리",           unit: "1박스 · 2kg",              price: 5600,  img: "chicory" },
-  { id: "veg-garlic-stem",    name: "수입마늘쫑",       unit: "1단 · 약 1kg · 중국산",    price: 3000,  img: "garlic_stem" },
+  { id: "veg-crunch-pepper",  name: "아삭이고추",       unit: "1kg",                      price: 7000,  img: "crunch_pepper" },
+  { id: "veg-enoki",          name: "팽이버섯",         unit: "1박스 · 34봉지",    price: 9900,  img: "enoki" },
+  { id: "veg-potato-l",       name: "감자",             unit: "20kg · 대",                price: 20000, img: "potato", badge: "인기" },
+  { id: "veg-potato-xl",      name: "감자",             unit: "20kg · 왕특",              price: 33000, img: "potato" },
+  { id: "veg-potato-xxl",     name: "감자",             unit: "20kg · 왕왕",              price: 35000, img: "potato" },
+  { id: "veg-cucumber",       name: "백오이",           unit: "100개입 1박스",            price: 94000, img: "cucumber", badge: "업소추천" },
+  { id: "veg-chapchapi",      name: "찹찹이 (잎 작은 것)",           unit: "1kg",                      price: 17000, img: "chapchapi", priceType: "estimate", preorder: true, desc: "🕙 전날 오후 10시 이전 발주 상품" },
+  { id: "veg-chapchapi-big", name: "찹찹이 (잎 큰 것)", unit: "1kg", price: 14000, emoji: "🥬", priceType: "estimate", preorder: true, desc: "🕙 전날 오후 10시 이전 발주 상품" },
+  { id: "veg-sweet-potato",   name: "고구마",           unit: "10kg · 튀김용",            price: 30000, img: "sweet_potato" },
+  { id: "veg-eggplant",       name: "가지",             unit: "1박스 · 5kg",             price: 20000, img: "eggplant", priceType: "estimate", preorder: true, desc: "🕙 전날 오후 10시 이전 발주 상품" },
+  { id: "veg-squash",         name: "애호박",           unit: "20개입 1박스 · 특", price: 27000, img: "aehobak" },
+  { id: "veg-oyster-mushroom",name: "느타리버섯",       unit: "2kg",                      price: 8500,  img: "oyster_mushroom" },
+  { id: "veg-baby-cabbage",   name: "알배기",           unit: "1박스 · 8kg · 상",         price: 22000, img: "baby_cabbage", priceType: "estimate", preorder: true, desc: "🕙 전날 오후 10시 이전 발주 상품" },
+  { id: "veg-chicory",        name: "치커리",           unit: "1박스 · 2kg",              price: 9000,  img: "chicory", priceType: "estimate", preorder: true, desc: "🕙 전날 오후 10시 이전 발주 상품" },
+  { id: "veg-garlic-stem",    name: "수입마늘쫑",       unit: "1단 · 약 1kg · 중국산",    price: 3500,  img: "garlic_stem" },
   { id: "veg-ground-garlic",  name: "간마늘",           unit: "1kg",                      price: 8500,  img: "ground_garlic" },
   { id: "veg-ground-ginger",  name: "간생강",           unit: "1kg",                      price: 11000, img: "ground_ginger" },
-  { id: "veg-curly-sprouts",  name: "곱슬이",           unit: "1박스 · 약 4kg",           price: 3500,  img: "curly_sprouts" },
+  { id: "veg-curly-sprouts",  name: "곱슬이콩나물",           unit: "1박스 · 4kg",           price: 3500,  img: "curly_sprouts" },
   { id: "veg-soy-sprouts",    name: "일자콩나물",       unit: "1박스 · 약 4.5kg",         price: 3500,  img: "soy_sprouts" },
   { id: "veg-mung-sprouts",   name: "숙주",             unit: "1박스 · 약 4kg",           price: 5500,  img: "mung_sprouts" },
-  { id: "veg-tofu",           name: "강릉심해순두부",   unit: "1kg 식자재용 · 1박스",     price: 18000, img: "tofu" },
+  { id: "veg-tofu",           name: "강릉심해순두부",   unit: "1kg · 1박스",     price: 18000, img: "tofu" },
 
   /* ── 신규: 잎 · 쌈 · 샐러드 ── */
   { id: "veg-perilla",        name: "깻잎",             unit: "1kg",                      price: 13200, emoji: "🍃", badge: "인기" },
-  { id: "veg-chive-500",      name: "부추",             unit: "1단 · 500g",               price: 2500,  emoji: "🌿" },
+  { id: "veg-chive-500",      name: "부추",             unit: "1단",               price: 4000,  emoji: "🌿" },
   { id: "veg-chive-box",      name: "부추",             unit: "1박스 · 4kg",              price: 18000, emoji: "🌿" },
-  { id: "veg-spinach-bunch",  name: "시금치",           unit: "1단 · 400g",               price: 2800,  emoji: "🥬" },
-  { id: "veg-spinach-box",    name: "시금치",           unit: "1박스 · 4kg",              price: 16900, emoji: "🥬" },
-  { id: "veg-garland",        name: "쑥갓",             unit: "1단 · 300g",               price: 2200,  emoji: "🌿" },
-  { id: "veg-water-dropwort", name: "미나리",           unit: "1단 · 500g",               price: 3000,  emoji: "🌿" },
-  { id: "veg-eolgari",        name: "얼갈이배추",       unit: "1단 · 800g",               price: 2500,  emoji: "🥬" },
-  { id: "veg-yeolmu",         name: "열무",             unit: "1단 · 1kg",                price: 3000,  emoji: "🥬" },
-  { id: "veg-bokchoy",        name: "청경채",           unit: "1박스 · 2kg",              price: 8000,  emoji: "🥬" },
-  { id: "veg-romaine",        name: "로메인",           unit: "1박스 · 2kg",              price: 6900, emoji: "🥬" },
-  { id: "veg-kale",           name: "케일",             unit: "1kg",                      price: 6500,  emoji: "🥬" },
-  { id: "veg-vitamin",        name: "비타민",           unit: "1kg",                      price: 5500,  emoji: "🌱" },
-  { id: "veg-red-cabbage",    name: "적양배추",         unit: "1박스 · 10kg",             price: 13000, emoji: "🥬" },
-  { id: "veg-musun",          name: "무순",             unit: "1박스 · 약 1kg",           price: 9000,  emoji: "🌱" },
-  { id: "veg-parsley",        name: "파슬리",           unit: "500g",                     price: 4500,  emoji: "🌿" },
-  { id: "veg-broccoli",       name: "브로콜리",         unit: "1박스 · 8kg",              price: 24000, emoji: "🥦", badge: "업소추천" },
-  { id: "veg-cauliflower",    name: "콜리플라워",       unit: "1박스 · 8kg",              price: 16200, emoji: "🥦" },
-  { id: "veg-celery",         name: "셀러리",           unit: "1박스 · 10kg",             price: 15400, emoji: "🌿" },
+  { id: "veg-spinach-bunch",  name: "포항초",           unit: "1단",               price: 4500,  emoji: "🥬" },
+  { id: "veg-spinach-box",    name: "시금치",           unit: "1박스 · 4kg",              price: 22000, emoji: "🥬" },
+  { id: "veg-garland",        name: "쑥갓",             unit: "1kg",               price: 8000,  emoji: "🌿" },
+  { id: "veg-water-dropwort", name: "미나리",           unit: "1단 · 500g",               price: 9900,  emoji: "🌿" },
+  { id: "veg-eolgari",        name: "얼갈이배추",       unit: "1단 · 800g",               price: 5000,  emoji: "🥬" },
+  { id: "veg-yeolmu",         name: "열무",             unit: "1단",                price: 5000,  emoji: "🥬" },
+  { id: "veg-bokchoy",        name: "청경채",           unit: "1박스 · 4kg",              price: 20000,  emoji: "🥬" },
+  { id: "veg-romaine",        name: "청로메인",           unit: "1박스 · 2kg",              price: 12800, emoji: "🥬", priceType: "estimate", preorder: true, desc: "🕙 전날 오후 10시 이전 발주 상품" },
+  { id: "veg-kale",           name: "케일",             unit: "1kg",                      price: 17000,  emoji: "🥬", priceType: "estimate", preorder: true, desc: "🕙 전날 오후 10시 이전 발주 상품" },
+  { id: "veg-vitamin",        name: "비타민",           unit: "1kg",                      price: 32000,  emoji: "🌱", priceType: "estimate", preorder: true, desc: "🕙 전날 오후 10시 이전 발주 상품" },
+  { id: "veg-red-cabbage",    name: "적채",         unit: "1박스 · 8kg",             price: 9900, emoji: "🥬" },
+  { id: "veg-musun",          name: "무순 (소)",             unit: "소",           price: 500,  emoji: "🌱" },
+  { id: "veg-musun-m", name: "무순 (중)", unit: "중", price: 1100, emoji: "🌱" },
+  { id: "veg-parsley",        name: "파슬리",           unit: "1kg",                     price: 12000,  emoji: "🌿", priceType: "estimate", preorder: true, desc: "🕙 전날 오후 10시 이전 발주 상품" },
+  { id: "veg-parsley-it", name: "이태리 파슬리", unit: "1kg", price: 14000, emoji: "🌿", priceType: "estimate", preorder: true, desc: "🕙 전날 오후 10시 이전 발주 상품" },
+  { id: "veg-broccoli",       name: "브로콜리 (수입)",         unit: "1박스 · 8kg",              price: 28000, emoji: "🥦", badge: "업소추천", priceType: "estimate", preorder: true, desc: "🕙 전날 오후 10시 이전 발주 상품" },
+  { id: "veg-broccoli-kr", name: "브로콜리 (국산)", unit: "1박스 · 8kg", price: 34000, emoji: "🥦", priceType: "estimate", preorder: true, desc: "🕙 전날 오후 10시 이전 발주 상품" },
+  { id: "veg-cauliflower",    name: "콜리플라워",       unit: "1박스 · 8kg",              price: 40000, emoji: "🥦", priceType: "estimate", preorder: true, desc: "🕙 전날 오후 10시 이전 발주 상품" },
+  { id: "veg-celery",         name: "셀러리",           unit: "1박스 · 10kg",             price: 45000, emoji: "🌿", priceType: "estimate", preorder: true, desc: "🕙 전날 오후 10시 이전 발주 상품" },
+  { id: "veg-celery-bunch", name: "셀러리", unit: "1단", price: 4000, emoji: "🌿", priceType: "estimate", preorder: true, desc: "🕙 전날 오후 10시 이전 발주 상품" },
 
   /* ── 신규: 뿌리 · 파 · 고추 · 향신 ── */
-  { id: "veg-radish",         name: "무",               unit: "1박스 · 20kg",             price: 10700, emoji: "🥕", badge: "인기" },
+  { id: "veg-radish",         name: "제주 무",               unit: "1박스 · 20kg · 10~12수",             price: 18000, emoji: "🥕", badge: "인기", priceType: "estimate", preorder: true, desc: "🕙 전날 오후 10시 이전 발주 상품" },
   { id: "veg-garlic-whole-1", name: "통마늘",           unit: "1망 · 1kg",                price: 12000, emoji: "🧄" },
   { id: "veg-garlic-whole-5", name: "통마늘",           unit: "1망 · 5kg",                price: 56000, emoji: "🧄" },
-  { id: "veg-chives",         name: "쪽파",             unit: "1단 · 약 1kg",             price: 3000,  emoji: "🌿" },
-  { id: "veg-red-pepper",     name: "홍고추",           unit: "1kg",                      price: 9000,  emoji: "🌶️" },
+  { id: "veg-chives",         name: "쪽파",             unit: "1단",             price: 5000,  emoji: "🌿", priceType: "estimate", preorder: true, desc: "🕙 전날 오후 10시 이전 발주 상품" },
+  { id: "veg-chives-peeled", name: "깐쪽파", unit: "1단", price: 8500, emoji: "🧅", priceType: "estimate", preorder: true, desc: "🕙 전날 오후 10시 이전 발주 상품" },
+  { id: "veg-red-pepper",     name: "홍고추",           unit: "1kg",                      price: 9900,  emoji: "🌶️", priceType: "estimate", preorder: true, desc: "🕙 전날 오후 10시 이전 발주 상품" },
   { id: "veg-ggari-pepper",   name: "꽈리고추",         unit: "1kg",                      price: 8500,  emoji: "🌶️" },
-  { id: "veg-paprika-red",    name: "파프리카 (적)",    unit: "1박스 · 5kg",              price: 11300, emoji: "🫑" },
-  { id: "veg-paprika-yellow", name: "파프리카 (황)",    unit: "1박스 · 5kg",              price: 10600, emoji: "🫑" },
+  { id: "veg-ggari-4kg", name: "꽈리고추", unit: "4kg", price: 30000, emoji: "🌶️" },
+  { id: "veg-paprika-red",    name: "파프리카 (적)",    unit: "1박스 · 5kg",              price: 28000, emoji: "🫑" },
+  { id: "veg-paprika-yellow", name: "파프리카 (황)",    unit: "1박스 · 5kg",              price: 28000, emoji: "🫑" },
   { id: "veg-red-onion",      name: "적양파",           unit: "1망 · 15kg",               price: 13600, emoji: "🧅" },
-  { id: "veg-onion-peeled",   name: "깐양파",           unit: "1박스 · 10kg",             price: 17000, emoji: "🧅" },
-  { id: "veg-lotus-root",     name: "연근",             unit: "1박스 · 2kg",              price: 9000,  emoji: "🪷" },
-  { id: "veg-burdock",        name: "우엉",             unit: "1박스 · 2kg",              price: 8000,  emoji: "🥕" },
-  { id: "veg-beet",           name: "비트",             unit: "1박스 · 5kg",              price: 9000,  emoji: "🍠" },
+  { id: "veg-onion-peeled",   name: "깐양파",           unit: "1박스 · 10kg",             price: 21000, emoji: "🧅" },
+  { id: "veg-lotus-root",     name: "자숙 연근",             unit: "1박스 · 1kg · 중국산",              price: 39000,  emoji: "🪷" },
+  { id: "veg-burdock",        name: "통우엉",             unit: "1kg · 중국산",              price: 2000,  emoji: "🥕" },
+  { id: "veg-burdock-shred", name: "채우엉", unit: "1kg · 중국산", price: 5000, emoji: "🥢" },
+  { id: "veg-beet",           name: "비트",             unit: "1박스",              price: 30000,  emoji: "🍠", priceType: "estimate", preorder: true, desc: "🕙 전날 오후 10시 이전 발주 상품" },
 
   /* ── 신규: 버섯 · 열매 · 두부 · 나물 ── */
-  { id: "veg-king-oyster",    name: "새송이버섯",       unit: "1박스 · 2kg",              price: 8600,  emoji: "🍄", badge: "업소추천" },
-  { id: "veg-shiitake",       name: "표고버섯",         unit: "1kg",                      price: 12000, emoji: "🍄" },
-  { id: "veg-button-mushroom",name: "양송이버섯",       unit: "1kg",                      price: 9500,  emoji: "🍄" },
+  { id: "veg-king-oyster",    name: "새송이버섯",       unit: "1박스 · 2kg",              price: 9900,  emoji: "🍄", badge: "업소추천" },
+  { id: "veg-shiitake",       name: "표고버섯 (A급)",         unit: "1kg",                      price: 15000, emoji: "🍄" },
+  { id: "veg-shiitake-b", name: "표고버섯 (B급)", unit: "1kg", price: 9900, emoji: "🍄" },
+  { id: "veg-button-mushroom",name: "양송이버섯",       unit: "2kg",                      price: 40000,  emoji: "🍄", priceType: "estimate", preorder: true, desc: "🕙 전날 오후 10시 이전 발주 상품" },
   { id: "veg-wood-ear",       name: "목이버섯 (건)",    unit: "1kg",                      price: 16000, emoji: "🍄" },
-  { id: "veg-buna-shimeji",   name: "만가닥버섯",       unit: "1박스 · 2kg",              price: 7000,  emoji: "🍄" },
-  { id: "veg-sweet-pumpkin",  name: "단호박",           unit: "1박스 · 10kg",             price: 19400, emoji: "🎃" },
-  { id: "veg-zucchini",       name: "쥬키니호박",       unit: "1박스 · 10kg",             price: 35300, emoji: "🥒" },
-  { id: "veg-cucumber-chwi",  name: "취청오이",         unit: "50개입 1박스",             price: 32000, emoji: "🥒", badge: "업소추천" },
-  { id: "veg-cherry-tomato",  name: "대추방울토마토",   unit: "1박스 · 2kg",              price: 12000, emoji: "🍅" },
+  { id: "veg-buna-shimeji",   name: "만가닥버섯",       unit: "1박스 · 2kg",              price: 9900,  emoji: "🍄", priceType: "estimate", preorder: true, desc: "🕙 전날 오후 10시 이전 발주 상품" },
+  { id: "veg-sweet-pumpkin",  name: "단호박",           unit: "1박스 · 8kg",             price: 38000, emoji: "🎃", priceType: "estimate", preorder: true, desc: "🕙 전날 오후 10시 이전 발주 상품" },
+  { id: "veg-zucchini",       name: "쥬키니호박",       unit: "1박스 · 10kg · 상",             price: 38000, emoji: "🥒", priceType: "estimate", preorder: true, desc: "🕙 전날 오후 10시 이전 발주 상품" },
+  { id: "veg-cucumber-chwi",  name: "취청오이",         unit: "50개입 1박스",             price: 55000, emoji: "🥒", badge: "업소추천", priceType: "estimate", preorder: true, desc: "🕙 전날 오후 10시 이전 발주 상품" },
+  { id: "veg-cherry-tomato",  name: "대추방울토마토",   unit: "1박스 · 2kg",              price: 12000, emoji: "🍅", priceType: "estimate", preorder: true, desc: "🕙 전날 오후 10시 이전 발주 상품" },
   { id: "veg-tofu-pan",       name: "판두부",           unit: "1판 · 3kg",                price: 6500,  emoji: "⬜" },
-  { id: "veg-gosari",         name: "고사리 (삶은)",    unit: "1kg",                      price: 11000, emoji: "🌿" }
+  { id: "veg-gosari",         name: "고사리 (삶은)",    unit: "1kg · 중국산",                      price: 18000, emoji: "🌿" },
+  { id: "veg-doraji", name: "도라지", unit: "1kg · 중국산", price: 4500, emoji: "🥢" },
+  { id: "veg-danggwi", name: "당귀", unit: "2kg", price: 20000, emoji: "🌿", priceType: "estimate", preorder: true, desc: "🕙 전날 오후 10시 이전 발주 상품" },
+  { id: "veg-red-chard", name: "적근대", unit: "2kg", price: 20000, emoji: "🥬", priceType: "estimate", preorder: true, desc: "🕙 전날 오후 10시 이전 발주 상품" },
+  { id: "veg-mixed-rose", name: "복합로즈", unit: "2kg", price: 30000, emoji: "🥬", priceType: "estimate", preorder: true, desc: "🕙 전날 오후 10시 이전 발주 상품" },
+  { id: "veg-radicchio", name: "라디치오", unit: "1개 · 수입산", price: 4000, emoji: "🥬" },
+  { id: "veg-yuchae", name: "유채나물", unit: "4kg", price: 12000, emoji: "🥬" }
 ];
 
 /* 식자재몰 채소 중 두부·콩나물·숙주는 '계란·두부·콩나물'로 옮깁니다 */
@@ -228,6 +244,8 @@ BULK_VEGETABLES.forEach(function(p){
 /* ── 지금 파는 품목 (2026-11-29 밤 사장님 확정 도매가표 딸기 8종만 열고, 나머지 품목은 그대로 두고 품절) ──
    다시 열 품목은 이 목록에 id 를 넣거나, 사장님 페이지 '🛒 품목·가격'에서 판매중으로 바꾸면 됩니다. */
 var ON_SALE = ["berry-won-3x3x4", "berry-won-3x4x5", "berry-4x5", "berry-3x4", "berry-3x3-2dan", "berry-3x5", "berry-schi-4", "berry-schi-1kg"];
+/* 11/29 반곡점 야채·계란·두부·콩나물 단가표 기준 판매 중 */
+ON_SALE = ON_SALE.concat(["daily-egg-king","daily-egg-special","veg-onion","veg-cabbage-green","veg-garlic","veg-carrot","veg-scallion","veg-lettuce","veg-leaf-lettuce","veg-leaf-lettuce-2","veg-cabbage","veg-bell-pepper","veg-hot-pepper","veg-crunch-pepper","veg-enoki","veg-potato-l","veg-potato-xl","veg-potato-xxl","veg-cucumber","veg-chapchapi","veg-chapchapi-big","veg-sweet-potato","veg-eggplant","veg-squash","veg-oyster-mushroom","veg-baby-cabbage","veg-chicory","veg-garlic-stem","veg-ground-garlic","veg-ground-ginger","veg-curly-sprouts","veg-soy-sprouts","veg-mung-sprouts","veg-tofu","veg-chive-500","veg-spinach-bunch","veg-spinach-box","veg-garland","veg-water-dropwort","veg-eolgari","veg-yeolmu","veg-bokchoy","veg-romaine","veg-kale","veg-vitamin","veg-red-cabbage","veg-musun","veg-musun-m","veg-parsley","veg-parsley-it","veg-broccoli","veg-broccoli-kr","veg-cauliflower","veg-celery","veg-celery-bunch","veg-radish","veg-chives","veg-chives-peeled","veg-red-pepper","veg-ggari-pepper","veg-ggari-4kg","veg-paprika-red","veg-paprika-yellow","veg-onion-peeled","veg-lotus-root","veg-burdock","veg-burdock-shred","veg-beet","veg-king-oyster","veg-shiitake","veg-shiitake-b","veg-button-mushroom","veg-buna-shimeji","veg-sweet-pumpkin","veg-zucchini","veg-cucumber-chwi","veg-cherry-tomato","veg-tofu-pan","veg-gosari","veg-doraji","veg-danggwi","veg-red-chard","veg-mixed-rose","veg-radicchio","veg-yuchae"]);
 PRODUCTS.forEach(function(p){ p.soldout = ON_SALE.indexOf(p.id) < 0; });
 /* 파는 품목이 각 구분 맨 위에 오게 (같은 구분 안에서 순서만 바꿈) */
 PRODUCTS = PRODUCTS.map(function(p, i){ return { p: p, i: i }; })
@@ -246,7 +264,7 @@ var catalogUpdatedAt = 0;
 /* 기본값 — '기본값으로' 되돌릴 때와 덮어쓰기를 걷어낼 때 씁니다 */
 PRODUCTS.forEach(function(p){
   p._defName = p.name; p._defUnit = p.unit; p._defPrice = p.price; p._defSoldout = !!p.soldout;
-  p.priceType = "fixed"; p.validUntil = ""; p.maxPrice = null; p.anyPrice = false;
+  p.priceType = p.priceType === "estimate" ? "estimate" : "fixed"; p.validUntil = ""; p.maxPrice = null; p.anyPrice = false;
   p._defPriceType = p.priceType; p._defValidUntil = p.validUntil; p._defMaxPrice = p.maxPrice; p._defAnyPrice = p.anyPrice;
 });
 
@@ -262,7 +280,7 @@ function catalogApply(items, updatedAt){
     p.unit = un || p._defUnit;
     p.price = (o.price != null && String(o.price).trim() !== "" && isFinite(pr) && pr >= 0) ? Math.round(pr) : p._defPrice;
     p.soldout = (o.soldout === true || o.soldout === false) ? o.soldout : p._defSoldout;
-    p.priceType = o.priceType === "estimate" ? "estimate" : "fixed";
+    p.priceType = (o.priceType === "estimate" || o.priceType === "fixed") ? o.priceType : p._defPriceType;
     p.validUntil = /^\d{4}-\d{2}-\d{2}$/.test(String(o.validUntil || "")) ? String(o.validUntil) : "";
     var mp = Number(o.maxPrice);
     p.maxPrice = o.maxPrice != null && String(o.maxPrice).trim() !== "" && isFinite(mp) && mp > 0 ? Math.round(mp) : null;
