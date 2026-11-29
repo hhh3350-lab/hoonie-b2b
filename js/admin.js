@@ -57,6 +57,7 @@ function pullOrders(){
         list.push(d);
       });
       state.orders = list;
+      stockSync();
       renderOrders();
       renderNums();
       syncAt = Date.now();
@@ -495,7 +496,7 @@ function prodHit(p, q){
 }
 function prodEdited(id){
   var o = catalogOverrides[id];
-  return !!(o && (o.name != null || o.unit != null || o.price != null || o.soldout != null || o.priceType != null || o.validUntil != null || o.maxPrice != null || o.anyPrice != null));
+  return !!(o && (o.name != null || o.unit != null || o.price != null || o.soldout != null || o.priceType != null || o.validUntil != null || o.maxPrice != null || o.anyPrice != null || o.stock != null));
 }
 function prodFormHtml(p){
   return '<div class="pm-form" data-form="' + esc(p.id) + '">'
@@ -509,6 +510,7 @@ function prodFormHtml(p){
     + '<label class="pm-f"><span>유효 날짜 <i>확정 단가일 때 선택</i></span><input type="date" data-pmf="validUntil" value="' + esc(p.validUntil || '') + '"></label>'
     + '<label class="pm-f"><span>최고 단가 기본값 (원) <i>비우면 제한 없음</i></span><input type="number" data-pmf="maxPrice" inputmode="numeric" min="1" step="100" value="' + (p.maxPrice == null ? '' : esc(p.maxPrice)) + '" placeholder="제한 없음"></label>'
     + '<label class="pm-sale"><input type="checkbox" data-pmf="anyPrice"' + (p.anyPrice ? ' checked' : '') + '><span>무조건 수령 기본값 <i>단가와 관계없이 접수</i></span></label>'
+    + '<label class="pm-f"><span>재고 수량 <i>비우면 제한 없음 · 저장한 뒤 들어온 주문만큼 자동으로 줄어요' + (p.stock != null ? ' · 지금 남은 ' + p.stockLeft + '개' : '') + '</i></span><input type="number" data-pmf="stock" inputmode="numeric" min="0" step="1" value="' + (p.stock == null ? '' : esc(p.stockLeft)) + '" placeholder="제한 없음"></label>'
     + '<label class="pm-sale"><input type="checkbox" data-pmf="onsale"' + (p.soldout ? "" : " checked") + '><span>판매 중 <i>체크를 풀면 품절</i></span></label>'
     + '<div class="pm-acts">'
     +   '<button class="ok" type="button" data-pm="save" data-pid="' + esc(p.id) + '">저장</button>'
@@ -525,6 +527,7 @@ function prodRowHtml(p){
     +       (p.soldout ? '<span class="pm-off">품절</span>' : '<span class="pm-on">판매중</span>')
     +       '<span class="pm-kind ' + (p.priceType === "estimate" ? 'estimate' : 'fixed') + '">' + (p.priceType === "estimate" ? '예상' : '확정') + '</span>'
     +       (p.validUntil ? '<span class="pm-date">~ ' + esc(p.validUntil) + '</span>' : '')
+    +       (p.stock != null ? '<span class="pm-date">재고 ' + p.stockLeft + '개</span>' : '')
     +       (prodEdited(p.id) ? '<span class="pm-chg">수정됨</span>' : '')
     +       '<span class="pm-cat">' + esc(prodCatLabel(p)) + '</span></div>'
     +   '</div>'
@@ -599,6 +602,45 @@ function repriceOpenOrders(ids){
   });
   return chain.then(function(){ return result; });
 }
+/* ── 재고 자동 차감 ──
+   재고를 저장한 시각(stockAt) 뒤에 들어온 주문(취소 빼고)의 수량을 합쳐 남은 수량을 계산하고,
+   바뀌었을 때만 공용 DB에 조용히 저장합니다. 사장님 화면이 열려 있을 때 주문을 불러올 때마다 돕니다. */
+var stockSyncing = false;
+function stockSync(){
+  if (stockSyncing || state.prodSaving || typeof sbOn === "function" && !sbOn()) return;
+  var changed = false, items = {};
+  for (var k in catalogOverrides) items[k] = catalogOverrides[k];
+  Object.keys(items).forEach(function(id){
+    var o = items[id] || {};
+    var base = stockInt(o.stock);
+    if (base == null || !o.stockAt) return;
+    var used = 0;
+    (state.orders || []).forEach(function(d){
+      if (statusOf(d) === "canceled") return;
+      var at = Date.parse(d._created || "") || Number(d.at || 0);
+      if (!(at > Number(o.stockAt))) return;
+      (d.items || []).forEach(function(it){ if (it && it.pid === id) used += Math.max(0, Math.floor(Number(it.qty) || 0)); });
+    });
+    var left = Math.max(0, base - used);
+    if (left !== stockInt(o.stockLeft)){
+      var n = {}; for (var f in o) n[f] = o[f];
+      n.stockLeft = left;
+      items[id] = n; changed = true;
+    }
+  });
+  if (!changed) return;
+  stockSyncing = true;
+  var updatedAt = Date.now();
+  sbCall("app_state", {
+    method: "POST",
+    headers: { "Prefer": "resolution=merge-duplicates,return=minimal" },
+    body: JSON.stringify([{ key: CATALOG_DB_KEY, value: { v: 1, updatedAt: updatedAt, items: items }, updated_at: isoAt() }])
+  }).then(function(){
+    catalogApply(items, updatedAt);
+    catalogWriteCache(items, updatedAt);
+    if (!state.prodEdit) renderProdAdmin();
+  }).catch(function(){}).then(function(){ stockSyncing = false; });
+}
 function prodPush(items, okMsg){
   if (state.prodSaving) return;
   state.prodSaving = true;
@@ -654,6 +696,20 @@ function prodSave(id){
   if (!name){ toast("이름을 적어 주세요"); return; }
   if (!(price > 0)){ toast("가격을 숫자로 적어 주세요"); return; }
   if (maxPriceEl && maxPriceEl.value && (!(maxPrice > 0) || !isFinite(maxPrice))){ toast("최고 단가를 확인해 주세요"); return; }
+  var stockEl = f.querySelector('[data-pmf="stock"]');
+  var stockRaw = stockEl ? String(stockEl.value || "").trim() : "";
+  var stock = stockRaw === "" ? null : Number(stockRaw);
+  if (stock != null && (!isFinite(stock) || stock < 0 || Math.floor(stock) !== stock)){ toast("재고 수량은 0 이상 숫자로 적어 주세요"); return; }
+  var prevO = catalogOverrides[id] || {};
+  var cur = byId(id);
+  var stockFields = {};
+  if (stock != null){
+    if (cur && cur.stock != null && cur.stockLeft === stock && prevO.stockAt){
+      stockFields = { stock: prevO.stock, stockAt: prevO.stockAt, stockLeft: prevO.stockLeft };   /* 안 바꿨으면 차감 기록 그대로 */
+    } else {
+      stockFields = { stock: stock, stockAt: Date.now(), stockLeft: stock };                     /* 새로 넣은 수량부터 다시 셉니다 */
+    }
+  }
   var items = {};
   for (var k in catalogOverrides) items[k] = catalogOverrides[k];
   items[id] = { name: name, unit: unit, price: price, soldout: !onsale,
@@ -661,6 +717,8 @@ function prodSave(id){
     validUntil: validUntilEl ? validUntilEl.value : "",
     maxPrice: maxPriceEl && maxPriceEl.value ? Math.round(maxPrice) : null,
     anyPrice: !!(anyPriceEl && anyPriceEl.checked) };
+  for (var sk in stockFields) items[id][sk] = stockFields[sk];
+  if (stock === 0) items[id].soldout = true;
   prodPush(items, "저장했어요");
 }
 function prodResetDefault(id){

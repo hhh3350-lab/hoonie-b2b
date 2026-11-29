@@ -266,7 +266,11 @@ PRODUCTS.forEach(function(p){
   p._defName = p.name; p._defUnit = p.unit; p._defPrice = p.price; p._defSoldout = !!p.soldout;
   p.priceType = p.priceType === "estimate" ? "estimate" : "fixed"; p.validUntil = ""; p.maxPrice = null; p.anyPrice = false;
   p._defPriceType = p.priceType; p._defValidUntil = p.validUntil; p._defMaxPrice = p.maxPrice; p._defAnyPrice = p.anyPrice;
+  p.stock = null; p.stockAt = 0; p.stockLeft = null;   /* 재고 수량: null = 제한 없음 */
 });
+function stockInt(v){ var n = Number(v); return (v != null && String(v).trim() !== "" && isFinite(n) && n >= 0) ? Math.floor(n) : null; }
+/* 한 번에 담을 수 있는 최대 수량 (재고를 넣은 품목은 남은 수량까지) */
+function stockCap(p){ return (p && p.stockLeft != null) ? Math.min(99, p.stockLeft) : 99; }
 
 function catalogApply(items, updatedAt){
   catalogOverrides = (items && typeof items === "object") ? items : {};
@@ -285,6 +289,11 @@ function catalogApply(items, updatedAt){
     var mp = Number(o.maxPrice);
     p.maxPrice = o.maxPrice != null && String(o.maxPrice).trim() !== "" && isFinite(mp) && mp > 0 ? Math.round(mp) : null;
     p.anyPrice = o.anyPrice === true;
+    p.stock = stockInt(o.stock);
+    p.stockAt = p.stock == null ? 0 : Number(o.stockAt || 0);
+    var left = stockInt(o.stockLeft);
+    p.stockLeft = p.stock == null ? null : (left == null ? p.stock : Math.min(left, p.stock));
+    if (p.stockLeft === 0) p.soldout = true;           /* 재고가 다 나가면 자동 품절 */
   });
 }
 function catalogReadCache(){

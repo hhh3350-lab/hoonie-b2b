@@ -26,7 +26,7 @@ function loadCart(){
   if (raw && typeof raw === "object"){
     for (var id in raw){
       var p = byId(id), n = Math.floor(Number(raw[id]));
-      if (p && !p.soldout && n > 0) cart[id] = Math.min(n, 99);
+      if (p && !p.soldout && n > 0) cart[id] = Math.min(n, stockCap(p));
     }
   }
   state.cart = cart;
@@ -39,6 +39,7 @@ function cartLines(){
   for (var id in state.cart){
     var p = byId(id);
     if (p && !p.soldout && state.cart[id] > 0){
+      if (state.cart[id] > stockCap(p)) state.cart[id] = stockCap(p);   /* 남은 재고보다 많이 담겨 있으면 맞춰 줄임 */
       var condition = itemCondition(p), fullSum = p.price * state.cart[id];
       var excluded = !condition.anyPrice && condition.maxPrice != null && p.price > condition.maxPrice;
       out.push({ p: p, qty: state.cart[id], price: p.price, fullSum: fullSum, sum: excluded ? 0 : fullSum,
@@ -99,7 +100,11 @@ function addToCart(id, delta){
   if (p.soldout && (delta == null || delta > 0)){ toast("지금은 품절이에요 · 전화로 물어봐 주세요"); return; }
   var n = (state.cart[id] || 0) + (delta == null ? 1 : delta);
   if (n <= 0) delete state.cart[id];
-  else state.cart[id] = Math.min(n, 99);
+  else {
+    var cap = stockCap(p);
+    if (n > cap && p.stockLeft != null) toast("남은 수량은 " + cap + "개예요");
+    state.cart[id] = Math.min(n, cap);
+  }
   saveCart();
   renderList();
   if (state.view === "cart") renderCart();
@@ -171,6 +176,7 @@ function prodRowHtml(p){
     +   '<h3 class="pname">' + esc(p.name) + ' <span class="price-kind ' + (p.priceType === "estimate" ? 'estimate' : 'fixed') + '">' + (p.priceType === "estimate" ? '예상' : '확정') + '</span></h3>'
     +   (p.priceType === "estimate" ? '<p class="price-note">예상 단가, 확정 후 안내</p>' : (p.validUntil ? '<p class="price-note">' + esc(p.validUntil) + ' 납품분까지 유효</p>' : ''))
     +   (p.desc ? '<p class="pdesc">' + esc(p.desc) + '</p>' : '')
+    +   (p.stockLeft != null && !p.soldout ? '<p class="price-note pstock">남은 수량 ' + p.stockLeft + '개</p>' : '')
     +   '<div class="pbottom">'
     +     '<div class="pprice">' + money(p.price) + '<span>원</span></div>'
     +     (p.soldout
@@ -414,7 +420,7 @@ function renderReorder(){
 function reorderLast(){
   var items = lastOrderItems();
   if (!items.length){ toast("지난 주문이 없어요"); return; }
-  items.forEach(function(it){ state.cart[it.pid] = Math.min(99, (state.cart[it.pid] || 0) + Math.floor(Number(it.qty))); });
+  items.forEach(function(it){ state.cart[it.pid] = Math.min(stockCap(byId(it.pid)), (state.cart[it.pid] || 0) + Math.floor(Number(it.qty))); });
   saveCart();
   renderList(); renderCart(); updateCartbar();
   toast("지난 주문 " + items.length + "종을 담았어요 · 지금 가격으로 계산돼요");
