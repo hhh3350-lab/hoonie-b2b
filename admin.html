@@ -11,7 +11,7 @@
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
 <link rel="stylesheet" href="css/base.css?v=20261127-nextday1">
-<link rel="stylesheet" href="css/admin.css?v=20261129-reco1">
+<link rel="stylesheet" href="css/admin.css?v=20261129-edit1">
 </head>
 <body class="locked">
 
@@ -68,6 +68,7 @@
     <button data-tab="orders" class="on">🔔 주문 <span class="num" id="tabOrderNum">0</span></button>
     <button data-tab="blocked">🚫 차단 사업자 <span class="num" id="tabBlockNum">0</span></button>
     <button data-tab="reco">⭐ 업종별 추천</button>
+    <button data-tab="products">🛒 품목·가격</button>
   </div>
 </header>
 
@@ -114,13 +115,18 @@
   <div id="recoAdmin"></div>
 </main>
 
+<main id="tabProducts" hidden>
+  <div id="prodAdmin"></div>
+  <p class="foot">품목 이름·용량·가격을 고친 뒤 <b>저장</b>을 누르면 손님 화면(식자재 주문)에 바로 반영됩니다.<br>가격은 <b>판매 단위 1개 가격</b>입니다. 등급은 용량·단위 칸에 함께 적어 주세요(예: <b>15kg · 국내산 A급</b>).</p>
+</main>
+
 </div>
 <div class="toast" id="toast"></div>
 
 <script src="js/core.js?v=20261127-bangok1"></script>
-<script src="js/catalog.js?v=20261129-garak1"></script>
+<script src="js/catalog.js?v=20261129-edit1"></script>
 <script src="js/recommend.js?v=20261129-reco1"></script>
 <script src="js/admin-reco.js?v=20261129-reco1"></script>
-<script src="js/admin.js?v=20261129-reco1"></script>
+<script src="js/admin.js?v=20261129-edit1"></script>
 </body>
 </html>

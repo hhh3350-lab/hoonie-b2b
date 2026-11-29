@@ -907,6 +907,8 @@ function init(){
   initGate();
   wireShop();
   loadCart();
+  /* 사장님이 관리자에서 고친 이름·용량·가격·판매 여부를 받아 옵니다 (catalog.js) */
+  if (typeof catalogRefresh === "function") catalogRefresh();
 
   var biz = loadBiz();
   if (biz && biz.bizNo && bizBlocked(biz.bizNo)){

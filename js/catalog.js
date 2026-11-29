@@ -121,9 +121,9 @@ var EGGS = [
 /* 🥬 야채 — 식자재몰 채소 목록 그대로 (식당·브런치 서브) */
 var BULK_VEGETABLES = [
   /* ── 기존 품목 (중량·개입만 보기 쉽게 덧붙임) ── */
-  { id: "veg-onion",          name: "양파",             unit: "15kg · 국내산 A급",        price: 21100, img: "onion", badge: "인기" },
+  { id: "veg-onion",          name: "양파",             unit: "15kg · 국내산 A급",        price: 23000, img: "onion", badge: "인기" },
   { id: "veg-cabbage-green",  name: "양배추",           unit: "1망 · 3입 약 7kg",         price: 5900,  img: "cabbage_green" },
-  { id: "veg-garlic",         name: "깐마늘",           unit: "1kg",                      price: 9900,  img: "garlic_peeled", badge: "업소추천" },
+  { id: "veg-garlic",         name: "깐마늘",           unit: "1kg",                      price: 9000,  img: "garlic_peeled", badge: "업소추천" },
   { id: "veg-carrot",         name: "세척당근",         unit: "10kg 1박스 · 중국산",      price: 9300,  img: "carrot" },
   { id: "veg-scallion",       name: "대파",             unit: "1관 · 약 4kg",             price: 7900,  img: "daepa", badge: "인기" },
   { id: "veg-lettuce",        name: "양상추",           unit: "12수 1박스 · 약 6kg",      price: 15000, img: "lettuce", badge: "업소추천" },
@@ -221,10 +221,71 @@ BULK_VEGETABLES.forEach(function(p){
 });
 
 /* ── 지금 파는 품목 (2026-11-27 밤 사장님: 도매가 딸기 2가지만 열고 나머지는 모두 품절) ──
-   다시 열 품목은 이 목록에 id 를 넣으면 됩니다. */
+   다시 열 품목은 이 목록에 id 를 넣거나, 사장님 페이지 '🛒 품목·가격'에서 판매중으로 바꾸면 됩니다. */
 var ON_SALE = ["berry-schi-1kg", "berry-3x4"];
 PRODUCTS.forEach(function(p){ p.soldout = ON_SALE.indexOf(p.id) < 0; });
 /* 파는 품목이 각 구분 맨 위에 오게 (같은 구분 안에서 순서만 바꿈) */
 PRODUCTS = PRODUCTS.map(function(p, i){ return { p: p, i: i }; })
   .sort(function(a, b){ return (a.p.soldout - b.p.soldout) || (a.i - b.i); })
   .map(function(x){ return x.p; });
+
+/* ── 사장님 품목 수정 (2026-11-29 사장님 요청) ──
+   사장님 페이지 '🛒 품목·가격'에서 이름·용량(단위)·가격·판매 여부를 고치면
+   공용 DB(app_state · key = CATALOG_DB_KEY)에 쌓이고, 손님 화면은 그 값을 기본 목록 위에 덮어 그립니다.
+   저장 전에도 이 기기의 마지막 수정값(localStorage)을 먼저 씁니다. */
+var CATALOG_DB_KEY = "bangok_catalog_v1";     /* 소매몰(retail_catalog)·업종추천(bangok_recommend_v1)과 겹치지 않는 이름 */
+var CATALOG_CACHE_KEY = "hoonie_bulk_catalog_v1";
+var catalogOverrides = {};                     /* id → {name, unit, price, soldout} */
+var catalogUpdatedAt = 0;
+
+/* 기본값 — '기본값으로' 되돌릴 때와 덮어쓰기를 걷어낼 때 씁니다 */
+PRODUCTS.forEach(function(p){
+  p._defName = p.name; p._defUnit = p.unit; p._defPrice = p.price; p._defSoldout = !!p.soldout;
+});
+
+function catalogApply(items, updatedAt){
+  catalogOverrides = (items && typeof items === "object") ? items : {};
+  if (updatedAt != null) catalogUpdatedAt = Number(updatedAt || 0);
+  PRODUCTS.forEach(function(p){
+    var o = catalogOverrides[p.id] || {};
+    var nm = (o.name == null) ? "" : String(o.name).trim();
+    var un = (o.unit == null) ? "" : String(o.unit).trim();
+    var pr = Number(o.price);
+    p.name = nm || p._defName;
+    p.unit = un || p._defUnit;
+    p.price = (o.price != null && String(o.price).trim() !== "" && isFinite(pr) && pr >= 0) ? Math.round(pr) : p._defPrice;
+    p.soldout = (o.soldout === true || o.soldout === false) ? o.soldout : p._defSoldout;
+  });
+}
+function catalogReadCache(){
+  try {
+    var d = JSON.parse(localStorage.getItem(CATALOG_CACHE_KEY) || "null");
+    if (d && d.items && typeof d.items === "object") catalogApply(d.items, d.updatedAt);
+  } catch (e) {}
+}
+function catalogWriteCache(items, updatedAt){
+  try { localStorage.setItem(CATALOG_CACHE_KEY, JSON.stringify({ items: items || {}, updatedAt: Number(updatedAt || Date.now()) })); } catch (e) {}
+}
+/* 공용 DB의 수정값을 받아 옵니다 — 손님·사장님 화면 같이 씁니다 */
+function catalogPull(){
+  if (typeof sbOn === "function" && !sbOn()) return Promise.resolve(false);
+  return sbCall("app_state?key=eq." + CATALOG_DB_KEY + "&select=value").then(function(rows){
+    var v = rows && rows[0] && rows[0].value;
+    if (!v || !v.items) return false;
+    if (Number(v.updatedAt || 0) <= catalogUpdatedAt) return false;
+    catalogApply(v.items, v.updatedAt);
+    catalogWriteCache(v.items, v.updatedAt);
+    return true;
+  }).catch(function(){ return false; });
+}
+/* 수정값이 새로 오면 보고 있는 화면을 새 값으로 다시 그립니다 */
+function catalogRefresh(){
+  return catalogPull().then(function(changed){
+    if (!changed) return;
+    if (typeof renderList === "function") renderList();
+    if (typeof renderCart === "function") renderCart();
+    if (typeof updateCartbar === "function") updateCartbar();
+    if (typeof renderProdAdmin === "function") renderProdAdmin();
+  }).catch(function(){});
+}
+catalogReadCache();

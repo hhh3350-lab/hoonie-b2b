@@ -9,7 +9,8 @@ var state = {
   orders: [], blocked: [],
   filter: "all", tab: "orders",
   confirm: {}, busy: {},
-  slotEdit: null, slotDraft: null   /* 받는 날 바꾸기 — 열려 있는 주문 id · 고르던 값 */
+  slotEdit: null, slotDraft: null,  /* 받는 날 바꾸기 — 열려 있는 주문 id · 고르던 값 */
+  prodQ: "", prodEdit: null, prodSaving: false   /* 품목·가격 — 찾는 말 · 고치는 품목 id · 저장 중 */
 };
 
 var pollTimer = null, clockTimer = null, syncAt = 0;
@@ -406,6 +407,131 @@ function unblock(bizNo){
     .catch(function(){ toast("차단을 풀지 못했어요"); });
 }
 
+/* ── 품목·가격 (2026-11-29 사장님 요청) ──────
+   기존 품목의 이름 · 용량(단위) · 가격 · 판매 여부를 이 화면에서 고칩니다.
+   저장하면 공용 DB(app_state · key = CATALOG_DB_KEY)에 올라가 손님 화면에 바로 반영됩니다.
+   등급은 따로 칸이 없어 용량·단위 칸에 함께 적습니다 (예: "15kg · 국내산 A급"). */
+var PROD_UNITS = ["1kg", "3kg", "5kg", "10kg", "15kg", "20kg", "1개", "1단", "1망", "1봉", "1관", "1박스",
+  "100개입 1박스", "30구 1판", "500g 1팩", "5kg 1박스", "2kg", "4kg", "30개입", "50개입"];
+
+function prodNorm(s){ return String(s == null ? "" : s).toLowerCase().replace(/\s+/g, ""); }
+function prodCatLabel(p){
+  var c = CATS[p.cat];
+  return c ? (c.emoji + " " + c.label) : "";
+}
+function prodHit(p, q){
+  if (!q) return true;
+  var c = CATS[p.cat];
+  return (prodNorm(p.name) + prodNorm(p.unit) + prodNorm(p.id) + prodNorm(c ? c.label : "")).indexOf(q) > -1;
+}
+function prodEdited(id){
+  var o = catalogOverrides[id];
+  return !!(o && (o.name != null || o.unit != null || o.price != null || o.soldout != null));
+}
+function prodFormHtml(p){
+  return '<div class="pm-form" data-form="' + esc(p.id) + '">'
+    + '<label class="pm-f"><span>이름</span>'
+    +   '<input type="text" data-pmf="name" value="' + esc(p.name) + '" maxlength="40" autocomplete="off"></label>'
+    + '<label class="pm-f"><span>용량·단위 <i>등급도 여기에 함께</i></span>'
+    +   '<input type="text" data-pmf="unit" value="' + esc(p.unit) + '" maxlength="60" list="pmUnits" autocomplete="off" placeholder="예) 5kg · 국내산 A급"></label>'
+    + '<label class="pm-f"><span>가격 (원)</span>'
+    +   '<input type="number" data-pmf="price" inputmode="numeric" min="0" step="100" value="' + esc(p.price) + '"></label>'
+    + '<label class="pm-sale"><input type="checkbox" data-pmf="onsale"' + (p.soldout ? "" : " checked") + '><span>판매 중 <i>체크를 풀면 품절</i></span></label>'
+    + '<div class="pm-acts">'
+    +   '<button class="ok" type="button" data-pm="save" data-pid="' + esc(p.id) + '">저장</button>'
+    +   '<button class="ghost" type="button" data-pm="cancel" data-pid="' + esc(p.id) + '">취소</button>'
+    +   '<button class="reset" type="button" data-pm="default" data-pid="' + esc(p.id) + '">기본값</button>'
+    + '</div></div>';
+}
+function prodRowHtml(p){
+  var h = '<div class="pmitem' + (state.prodEdit === p.id ? " open" : "") + '" data-pid="' + esc(p.id) + '">'
+    + '<div class="pm' + (p.soldout ? " sold" : "") + '">'
+    +   '<div class="pm-main">'
+    +     '<div class="pm-t"><b>' + esc(p.name) + '</b><em class="pm-unit">' + esc(p.unit) + '</em></div>'
+    +     '<div class="pm-meta"><span class="pm-price">' + money(p.price) + '원</span>'
+    +       (p.soldout ? '<span class="pm-off">품절</span>' : '<span class="pm-on">판매중</span>')
+    +       (prodEdited(p.id) ? '<span class="pm-chg">수정됨</span>' : '')
+    +       '<span class="pm-cat">' + esc(prodCatLabel(p)) + '</span></div>'
+    +   '</div>'
+    +   '<button class="pm-btn" type="button" data-pm="edit" data-pid="' + esc(p.id) + '">수정</button>'
+    + '</div>'
+    + (state.prodEdit === p.id ? prodFormHtml(p) : '')
+    + '</div>';
+  return h;
+}
+function renderProdRows(){
+  var box = $("#prodRows");
+  if (!box) return;
+  var q = prodNorm(state.prodQ);
+  var list = PRODUCTS.filter(function(p){ return prodHit(p, q); });
+  var onSale = PRODUCTS.filter(function(p){ return !p.soldout; }).length;
+  var h = '<p class="pm-count">' + list.length + '개 품목 · 판매중 <b>' + onSale + '</b>개'
+    + (q ? ' · ‘' + esc(state.prodQ) + '’ 찾은 결과' : '') + '</p>';
+  if (!list.length){
+    h += '<p class="pm-empty">찾는 품목이 없어요. 다른 이름으로 찾아 보세요.</p>';
+  } else {
+    h += list.map(prodRowHtml).join("");
+  }
+  box.innerHTML = h;
+}
+function renderProdAdmin(){
+  var box = $("#prodAdmin");
+  if (!box) return;
+  var units = PROD_UNITS.map(function(u){ return '<option value="' + esc(u) + '"></option>'; }).join("");
+  box.innerHTML = '<datalist id="pmUnits">' + units + '</datalist>'
+    + '<p class="pm-lead">품목의 <b>이름 · 용량(단위) · 가격 · 판매 여부</b>를 고칩니다. 저장하면 손님 화면에 바로 반영돼요.</p>'
+    + '<input id="prodQ" class="pm-q" type="search" placeholder="품목 찾기 (예: 양파, 오이, 딸기)" value="' + esc(state.prodQ) + '" autocomplete="off">'
+    + '<div id="prodRows"></div>';
+  renderProdRows();
+}
+function prodPush(items, okMsg){
+  if (state.prodSaving) return;
+  state.prodSaving = true;
+  var updatedAt = Date.now();
+  var value = { v: 1, updatedAt: updatedAt, items: items };
+  var btn = document.querySelector('.pm-form [data-pm="save"]');
+  if (btn){ btn.disabled = true; btn.textContent = "저장 중…"; }
+  sbCall("app_state", {
+    method: "POST",
+    headers: { "Prefer": "resolution=merge-duplicates,return=minimal" },
+    body: JSON.stringify([{ key: CATALOG_DB_KEY, value: value, updated_at: isoAt() }])
+  }).then(function(){
+    catalogApply(items, updatedAt);
+    catalogWriteCache(items, updatedAt);
+    state.prodSaving = false;
+    state.prodEdit = null;
+    renderProdAdmin();
+    toast(okMsg + " · 손님 화면에 바로 반영돼요");
+  }).catch(function(e){
+    state.prodSaving = false;
+    if (btn){ btn.disabled = false; btn.textContent = "저장"; }
+    var why = (e && (e.status === 401 || e.status === 403)) ? "공용 DB 쓰기 권한이 없어요" : "인터넷 연결을 확인해 주세요";
+    alert("⚠️ 저장하지 못했어요.\n" + why + "\n고친 내용은 이 화면에 그대로 남아 있어요.");
+  });
+}
+function prodSave(id){
+  var f = document.querySelector('.pm-form[data-form="' + String(id).replace(/["\\]/g, "") + '"]');
+  if (!f || state.prodSaving) return;
+  var name = String((f.querySelector('[data-pmf="name"]') || {}).value || "").trim();
+  var unit = String((f.querySelector('[data-pmf="unit"]') || {}).value || "").trim();
+  var price = Number(String((f.querySelector('[data-pmf="price"]') || {}).value || "").replace(/[^0-9]/g, ""));
+  var onsaleEl = f.querySelector('[data-pmf="onsale"]');
+  var onsale = onsaleEl ? !!onsaleEl.checked : true;
+  if (!name){ toast("이름을 적어 주세요"); return; }
+  if (!(price > 0)){ toast("가격을 숫자로 적어 주세요"); return; }
+  var items = {};
+  for (var k in catalogOverrides) items[k] = catalogOverrides[k];
+  items[id] = { name: name, unit: unit, price: price, soldout: !onsale };
+  prodPush(items, "저장했어요");
+}
+function prodResetDefault(id){
+  if (!catalogOverrides[id]){ toast("이미 기본값이에요"); return; }
+  if (!confirmTwice("pmdef:" + id)){ toast("한 번 더 누르면 기본값으로 되돌립니다"); return; }
+  var items = {};
+  for (var k in catalogOverrides) if (k !== id) items[k] = catalogOverrides[k];
+  prodPush(items, "기본값으로 되돌렸어요");
+}
+
 /* ── 탭 ─────────────────────────────────────── */
 function setTab(tab){
   state.tab = tab;
@@ -414,6 +540,8 @@ function setTab(tab){
   $("#tabBlocked").hidden = tab !== "blocked";
   var tr = $("#tabReco");
   if (tr){ tr.hidden = tab !== "reco"; if (tab === "reco") showRecoAdmin(); }
+  var tp = $("#tabProducts");
+  if (tp){ tp.hidden = tab !== "products"; if (tab === "products"){ renderProdAdmin(); catalogRefresh(); } }
   window.scrollTo(0, 0);
 }
 
@@ -515,6 +643,30 @@ function bindApp(){
   var logout = $("#logoutBtn");
   if (logout) logout.addEventListener("click", function(){ endAuth("로그아웃했어요."); });
   bindRecoAdmin();
+
+  /* 품목·가격 탭 */
+  var pb = $("#prodAdmin");
+  if (pb){
+    pb.addEventListener("click", function(e){
+      var b = e.target.closest ? e.target.closest("button[data-pm]") : null;
+      if (!b) return;
+      var act = b.getAttribute("data-pm"), id = b.getAttribute("data-pid");
+      if (!id) return;
+      if (act === "edit"){
+        state.prodEdit = id;
+        renderProdRows();
+        var f = document.querySelector('.pm-form[data-form="' + String(id).replace(/["\\]/g, "") + '"]');
+        if (f && f.scrollIntoView) f.scrollIntoView({ block: "center" });
+        return;
+      }
+      if (act === "cancel"){ state.prodEdit = null; renderProdRows(); return; }
+      if (act === "save"){ prodSave(id); return; }
+      if (act === "default"){ prodResetDefault(id); return; }
+    });
+    pb.addEventListener("input", function(e){
+      if (e.target && e.target.id === "prodQ"){ state.prodQ = e.target.value; renderProdRows(); }
+    });
+  }
 }
 
 /* ── 시계 ───────────────────────────────────── */
