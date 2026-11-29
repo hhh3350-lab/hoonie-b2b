@@ -175,6 +175,7 @@ function prodRowHtml(p){
     +   '<p class="punit">' + esc(p.unit) + '</p>'
     +   '<h3 class="pname">' + esc(p.name) + ' <span class="price-kind ' + (p.priceType === "estimate" ? 'estimate' : 'fixed') + '">' + (p.priceType === "estimate" ? '예상' : '확정') + '</span></h3>'
     +   (p.priceType === "estimate" ? '<p class="price-note">예상 단가, 확정 후 안내</p>' : (p.validUntil ? '<p class="price-note">' + esc(p.validUntil) + ' 납품분까지 유효</p>' : ''))
+    +   (isPreorder(p) ? '<p class="pdesc">🕙 전날 오후 10시 이전 발주 상품</p>' : '')
     +   (p.desc ? '<p class="pdesc">' + esc(p.desc) + '</p>' : '')
     +   (p.stockLeft != null && !p.soldout ? '<p class="price-note pstock">남은 수량 ' + p.stockLeft + '개</p>' : '')
     +   '<div class="pbottom">'
@@ -478,9 +479,9 @@ function renderCart(){
   h += '<p class="payhint">🏦 결제는 <b>무통장입금</b>만 받아요. 입금이 확인되면 준비를 시작합니다.</p>';
   body.innerHTML = h;
 
-  var ok = canOrder(), closed = orderClosed();
-  btn.disabled = !ok || closed;
-  btn.textContent = closed ? "주문 마감 · " + CLOSE_MSG : (ok ? money(subtotal()) + '원 주문서 작성' : shortGapText() || "최소주문금액을 확인해 주세요");
+  var ok = canOrder();
+  btn.disabled = !ok;
+  btn.textContent = ok ? money(subtotal()) + '원 주문서 작성' : shortGapText() || "최소주문금액을 확인해 주세요";
 }
 
 /* ────────────────────────────────────────────────
@@ -493,20 +494,27 @@ function kstDate(offsetDays){
 function kstHour(){
   return new Date(Date.now() + 9 * 3600000).getUTCHours();
 }
-/* 2026-11-29 사장님: 식자재 주문은 한국 시간 밤 10시(22:00)까지만 받습니다.
-   22:00~23:59 에는 주문서 보내기가 잠기고, 자정이 지나면 다시 '오늘 주문 → 내일 배달'로 받습니다. */
+/* 2026-11-29 밤 사장님: 주문은 언제든 받습니다.
+   과일·확정 단가 품목은 아무 때나 주문해도 다음날 배달,
+   확정 아닌 야채(전날 발주 품목 · isPreorder)만 밤 10시(KST)까지 주문해야 다음날 배달이고
+   10시가 지나 담으면 모레부터 받을 수 있어요. 자정이 지나면 다시 '오늘 주문 → 내일 배달'입니다. */
 var CUTOFF_HOUR = 22;
-var CLOSE_MSG = "식자재 주문은 밤 10시까지만 받습니다";
+var CLOSE_MSG = "확정 아닌 야채는 밤 10시까지 주문해야 다음날 배달돼요";
 var DONE_BY_MSG = "웬만하면 오후 3시 이전에 배송이 모두 완료됩니다";
-function orderClosed(){ return kstHour() >= CUTOFF_HOUR; }
-function cutoffPassed(){ return orderClosed(); }
+function preorderLate(){ return kstHour() >= CUTOFF_HOUR; }
+function cartHasPreorder(){
+  for (var id in state.cart){ var p = byId(id); if (p && !p.soldout && state.cart[id] > 0 && isPreorder(p)) return true; }
+  return false;
+}
+/* 장바구니에 확정 아닌 야채가 있고 밤 10시가 지났으면 하루 더 뒤부터 받습니다 */
+function cutoffPassed(){ return preorderLate() && cartHasPreorder(); }
 function weekdayOf(ymd){ var p = String(ymd || "").split("-"); return new Date(Number(p[0]), Number(p[1]) - 1, Number(p[2])).getDay(); }
 function isNoDeliveryDay(ymd){ return NO_DELIVERY_DAYS.indexOf(weekdayOf(ymd)) > -1; }
-function earliestDate(){
-  var off = cutoffPassed() ? 2 : 1;
+function earliestFrom(off){
   while (isNoDeliveryDay(kstDate(off)) && off < 9) off++;
   return kstDate(off);
 }
+function earliestDate(){ return earliestFrom(cutoffPassed() ? 2 : 1); }
 function dateLabel(ymd){
   var p = String(ymd || "").split("-");
   if (p.length !== 3) return "";
@@ -515,20 +523,22 @@ function dateLabel(ymd){
   return (d.getMonth() + 1) + "월 " + d.getDate() + "일(" + w + ")";
 }
 function cutoffLabel(){
-  if (orderClosed()) return "지금은 주문 마감 · " + CLOSE_MSG + " (자정 이후 다시 주문할 수 있어요)";
-  var e = dateLabel(earliestDate());
-  return "밤 10시 마감 · 지금 주문하면 " + e + " 배달 · 오후 3시 전 완료";
+  var next = dateLabel(earliestFrom(1));
+  var late = dateLabel(earliestFrom(2));
+  if (preorderLate() && late !== next) return "지금 주문하면 과일·확정 품목 " + next + " 배달 · 확정 아닌 야채는 " + late + " 배달";
+  if (preorderLate()) return "지금 주문하면 " + next + " 배달";
+  return "지금 주문하면 " + next + " 배달 · 확정 아닌 야채는 밤 10시 마감";
 }
 /* 상단 배너 · 히어로 마감 문구 · 주문 버튼을 지금 시각(KST)에 맞춥니다 */
 var lastClosed = null;
 function renderCloseState(force){
-  var closed = orderClosed();
+  var closed = preorderLate();
   if (!force && closed === lastClosed) return;
   lastClosed = closed;
   var bar = $("#closeBar");
   if (bar) bar.classList.toggle("late", closed);
   var sub = $("#closeBarSub");
-  if (sub) sub.textContent = closed ? "지금은 주문 마감 시간이에요 · 자정 이후 다시 주문할 수 있어요" : DONE_BY_MSG;
+  if (sub) sub.textContent = closed ? "밤 10시가 지나 확정 아닌 야채는 모레 배달 · 과일·확정 품목은 지금 주문해도 내일 배달돼요" : DONE_BY_MSG;
   var cn = $("#cutoffNote");
   if (cn){ cn.textContent = cutoffLabel(); cn.classList.toggle("late", closed); }
   if (state.biz){
@@ -603,17 +613,18 @@ function renderCheckout(){
   var min = earliestDate();
   dIn.min = min;
   if (!dIn.value || dIn.value < min) dIn.value = min;
-  $("#fDateHint").textContent = "오늘 주문하면 " + dateLabel(min) + "에 받을 수 있어요 (밤 10시 마감 · 일요일은 배달 쉼)";
+  $("#fDateHint").textContent = cutoffPassed()
+    ? "밤 10시가 지나 확정 아닌 야채가 있어 " + dateLabel(min) + "부터 받을 수 있어요 · 그 야채를 빼면 " + dateLabel(earliestFrom(1)) + "에 받을 수 있어요"
+    : "지금 주문하면 " + dateLabel(min) + "에 받을 수 있어요 (확정 아닌 야채는 밤 10시 마감 · 일요일은 배달 쉼)";
 
   if (!$("#fTime").value) $("#fTime").value = "07-09";
 
-  var ok = canOrder(), closed = orderClosed();
+  var ok = canOrder();
   var btn = $("#payBtn");
-  btn.disabled = !ok || closed;
-  btn.textContent = closed ? "주문 마감 · " + CLOSE_MSG : (ok ? money(sum) + "원 주문하기" : (shortGapText() || "품목을 담아 주세요"));
-  $("#payWarn").hidden = ok && !closed;
-  $("#payWarn").textContent = closed ? ("⏰ " + CLOSE_MSG + ". 지금은 주문을 보낼 수 없어요 · 자정 이후 다시 주문해 주세요.")
-    : (ok ? "" : ("최소주문금액을 채워야 주문할 수 있어요 · " + shortGapText()));
+  btn.disabled = !ok;
+  btn.textContent = ok ? money(sum) + "원 주문하기" : (shortGapText() || "품목을 담아 주세요");
+  $("#payWarn").hidden = ok;
+  $("#payWarn").textContent = ok ? "" : ("최소주문금액을 채워야 주문할 수 있어요 · " + shortGapText());
 }
 function renderTimeOptions(){
   var sel = $("#fTime");
@@ -749,8 +760,8 @@ function submitOrder(){
     gatePending(pend);
     return;
   }
-  /* 밤 10시(KST) 이후에는 주문을 받지 않습니다 — 화면을 열어 둔 채 시간이 지나도 여기서 한 번 더 막습니다 */
-  if (orderClosed()){ toast(CLOSE_MSG); renderCloseState(true); renderCheckout(); return; }
+  /* 화면을 열어 둔 채 밤 10시가 지났으면 받는 날짜를 다시 맞춘 뒤 확인합니다 (validate 가 날짜를 봅니다) */
+  renderCloseState(false);
   if (!canOrder()){ toast(shortGapText() || "최소주문금액을 확인해 주세요"); return; }
   var f = readForm();
   if (!validate(f)) return;
@@ -764,7 +775,7 @@ function submitOrder(){
       showGate(null, BLOCKED_MSG);
       return;
     }
-    if (orderClosed()){ toast(CLOSE_MSG); renderCheckout(); return; }
+    if (f.date < earliestDate()){ toast("받는 날짜를 다시 확인해 주세요 · " + dateLabel(earliestDate()) + "부터 받을 수 있어요"); renderCheckout(); return; }
     placeOrder(f);
   });
 }
@@ -780,7 +791,7 @@ function placeOrder(f){
     return {
       pid: l.p.id, oi: 0, qty: l.qty,
       name: l.p.name, unit: l.p.unit, opt: "",
-      price: l.price, sum: l.sum, priceType: l.p.priceType === "estimate" ? "estimate" : "fixed",
+      price: l.price, sum: l.sum, priceType: l.p.priceType === "estimate" ? "estimate" : "fixed", preorder: isPreorder(l.p),
       validUntil: l.p.validUntil || "", maxPrice: l.condition.maxPrice, anyPrice: l.condition.anyPrice,
       excluded: l.excluded, excludeReason: l.excluded ? "가격 초과로 제외" : ""
     };
@@ -884,7 +895,7 @@ function renderDone(ord, saved){
     + '<a class="ghost" href="tel:' + esc(STORE.tel.replace(/[^0-9]/g, '')) + '">가게에 전화하기 (' + esc(STORE.tel) + ')</a>'
     + '</div>'
     + '<p class="dfoot">입금자명을 상호(가게 이름)와 같게 적어 주세요.<br>'
-    + '밤 10시 마감(오늘 주문 → 내일 배달) · 웬만하면 오후 3시 이전 배송 완료 · 5만 원 이상 원주 시내 무료배달 · 문의 ' + esc(STORE.cs) + '</p>';
+    + '과일·확정 품목은 언제든 주문 → 다음날 배달 · 확정 아닌 야채는 밤 10시 마감 · 웬만하면 오후 3시 이전 배송 완료 · 5만 원 이상 원주 시내 무료배달 · 문의 ' + esc(STORE.cs) + '</p>';
   $("#doneBody").innerHTML = h;
 }
 
@@ -1058,10 +1069,12 @@ function wireShop(){
 
   /* 검색 */
   var q = $("#q");
+  var qTimer = null;
   q.addEventListener("input", function(){
     state.q = q.value;
     $("#qClear").hidden = !q.value;
-    renderList();
+    clearTimeout(qTimer);
+    qTimer = setTimeout(renderList, 120);   /* 글자마다 전체 목록을 다시 그리지 않게 잠깐 모아서 */
   });
   $("#qClear").addEventListener("click", function(){
     q.value = "";
@@ -1080,7 +1093,6 @@ function wireShop(){
   });
   $("#cartBack").addEventListener("click", function(){ setView("shop"); });
   $("#toCheckout").addEventListener("click", function(){
-    if (orderClosed()){ toast(CLOSE_MSG); renderCart(); return; }
     if (!canOrder()){ toast(shortGapText() || "최소주문금액을 확인해 주세요"); return; }
     renderCheckout();
     setView("checkout");
@@ -1117,8 +1129,13 @@ function wireShop(){
     if (slot){ $("#fTime").value = slot; $("#fTime").classList.remove("bad"); }
     renderWishChips();
   });
-  /* 밤 10시 마감 · 자정 재개를 열어 둔 화면에도 반영합니다 */
+  /* 밤 10시(확정 아닌 야채 마감) · 자정 재개를 열어 둔 화면에도 반영합니다 */
   setInterval(function(){ renderCloseState(false); }, 30000);
+  /* 사장님이 바꾼 가격·품절·재고를 열어 둔 화면에도 반영 — 보고 있을 때 1분마다, 다시 돌아오면 바로 (바뀐 게 없으면 가벼운 확인만) */
+  if (typeof catalogRefresh === "function"){
+    setInterval(function(){ if (!document.hidden) catalogRefresh(); }, 60000);
+    document.addEventListener("visibilitychange", function(){ if (!document.hidden){ catalogRefresh(); renderCloseState(false); } });
+  }
   var rg = $("#fRegular");
   if (rg) rg.addEventListener("change", function(){ $("#regDays").hidden = !rg.checked; if (!rg.checked) $$("#regDays button").forEach(function(b){ b.classList.remove("on"); b.setAttribute("aria-pressed", "false"); }); });
 

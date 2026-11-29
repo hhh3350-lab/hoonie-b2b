@@ -44,9 +44,15 @@ function statusLabel(st){
 function statusOf(o){ return normStatus(o && (o._status || o.status)); }
 
 /* ── 불러오기 ───────────────────────────────── */
+var ordersSig = "";
 function pullOrders(){
   return sbCall(SB_ORDERS + "?select=id,status,data,created_at&order=created_at.desc&limit=" + ORDERS_PULL_LIMIT)
     .then(function(rows){
+      /* 지난번과 똑같으면 목록을 다시 그리지 않습니다 (시각 표시만 갱신) */
+      var sig = "";
+      try { sig = JSON.stringify(rows || []); } catch (e) { sig = String(Date.now()); }
+      if (sig === ordersSig && state.orders){ syncAt = Date.now(); renderSyncTime(); return; }
+      ordersSig = sig;
       var list = [];
       (rows || []).forEach(function(r){
         var d = r.data || {};
@@ -355,6 +361,7 @@ function saveSlot(o, ymd, tv){
     slotChangedAt: Date.now()
   };
   markBusy(o._id, true);
+  ordersSig = "";   /* 주문을 고쳤으니 다음 불러오기는 꼭 다시 그립니다 */
   sbCall(SB_ORDERS + "?id=eq." + encodeURIComponent(o._id), {
     method: "PATCH",
     headers: { "Prefer": "return=minimal" },
@@ -386,6 +393,7 @@ function setStatus(o, next){
   if (!o || state.busy[o._id]) return;
   markBusy(o._id, true);
   var data = orderPayload(o, { status: next, statusAt: Date.now() });
+  ordersSig = "";   /* 주문을 고쳤으니 다음 불러오기는 꼭 다시 그립니다 */
   sbCall(SB_ORDERS + "?id=eq." + encodeURIComponent(o._id), {
     method: "PATCH",
     headers: { "Prefer": "return=minimal" },
@@ -405,6 +413,7 @@ function setPaid(o, paid){
   if (!o || state.busy[o._id]) return;
   markBusy(o._id, true);
   var extra = { paid: !!paid, paidAt: paid ? Date.now() : null };
+  ordersSig = "";   /* 주문을 고쳤으니 다음 불러오기는 꼭 다시 그립니다 */
   sbCall(SB_ORDERS + "?id=eq." + encodeURIComponent(o._id), {
     method: "PATCH",
     headers: { "Prefer": "return=minimal" },
@@ -423,6 +432,7 @@ function deleteOrder(o){
   if (!o || state.busy[o._id]) return;
   if (!confirmTwice("del:" + o._id)){ toast("한 번 더 누르면 목록에서 지웁니다"); return; }
   markBusy(o._id, true);
+  ordersSig = "";   /* 주문을 고쳤으니 다음 불러오기는 꼭 다시 그립니다 */
   sbCall(SB_ORDERS + "?id=eq." + encodeURIComponent(o._id), { method: "DELETE" })
     .then(function(){
       state.orders = state.orders.filter(function(x){ return x._id !== o._id; });
@@ -591,6 +601,7 @@ function repriceOpenOrders(ids){
     next.sub = total; next.total = total;
     var payload = orderPayload(next, {});
     chain = chain.then(function(){
+      ordersSig = "";   /* 주문을 고쳤으니 다음 불러오기는 꼭 다시 그립니다 */
       return sbCall(SB_ORDERS + "?id=eq." + encodeURIComponent(order._id), {
         method: "PATCH", headers: { "Prefer": "return=minimal" },
         body: JSON.stringify({ data: payload, updated_at: new Date().toISOString() })
@@ -1001,6 +1012,8 @@ function bootAdmin(){
     if (document.hidden) return;
     pullOrders();
   }, POLL_MS);
+  /* 다른 앱을 보다 돌아오면 기다리지 않고 바로 새 주문을 불러옵니다 */
+  document.addEventListener("visibilitychange", function(){ if (!document.hidden && booted) pullOrders(); });
 }
 
 function authStart(){
