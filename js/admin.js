@@ -87,7 +87,31 @@ function filterList(){
   return state.orders.filter(function(o){
     if (f === "today") return orderYmd(o) === today;
     if (f === "received" || f === "delivering" || f === "done" || f === "canceled") return statusOf(o) === f;
+    if (f === "unpaid") return isUnpaid(o);
     return true;
+  });
+}
+/* ── 결제 · 미수 (미수금 불가 · 무조건 당일 결제 원칙) ──
+   paid:true 면 입금 확인(결제 완료). 취소된 주문은 미수로 세지 않습니다. */
+function isPaid(o){ return !!(o && o.paid === true); }
+function isUnpaid(o){
+  if (!o || isPaid(o) || statusOf(o) === "canceled") return false;
+  /* 이 기능 전(2026-11-29) 주문은 paid 값이 없습니다 — 이미 완료된 옛 주문은 정리된 것으로 봅니다 */
+  if (o.paid == null && statusOf(o) === "done") return false;
+  return true;
+}
+/* 같은 사업자(없으면 연락처)의 '다른' 미수 주문 — 있으면 다음 배달 보류 경고를 띄웁니다 */
+function custKey(o){
+  var b = bizDigits(o && o.bizNo);
+  if (b) return "b" + b;
+  var p = String((o && o.phone) || "").replace(/[^0-9]/g, "");
+  return p ? "p" + p : "";
+}
+function otherUnpaid(o){
+  var k = custKey(o);
+  if (!k) return [];
+  return state.orders.filter(function(x){
+    return x._id !== o._id && custKey(x) === k && isUnpaid(x) && (x._created || "") < (o._created || "");
   });
 }
 function countBy(st){
@@ -115,7 +139,7 @@ function renderFilters(){
   if (!box) return;
   $$("button", box).forEach(function(b){
     var f = b.getAttribute("data-f");
-    var n = f === "all" ? state.orders.length : (f === "today" ? countToday() : countBy(f));
+    var n = f === "all" ? state.orders.length : (f === "today" ? countToday() : (f === "unpaid" ? state.orders.filter(isUnpaid).length : countBy(f)));
     var em = b.querySelector("em");
     if (em) em.textContent = n;
     b.classList.toggle("on", f === state.filter);
@@ -155,6 +179,9 @@ function actsHtml(o){
   if (st !== "canceled" && st !== "done" && state.slotEdit !== o._id){
     h += '<button class="ghost" type="button" data-act="slot" data-id="' + esc(o._id) + '">📅 받는 날 바꾸기</button>';
   }
+  h += isPaid(o)
+    ? '<button class="ghost" type="button" data-act="unpaid" data-id="' + esc(o._id) + '">↩ 미수로 되돌리기</button>'
+    : '<button class="paid" type="button" data-act="paid" data-id="' + esc(o._id) + '">💰 입금 확인</button>';
   if (o.bizNo) h += '<button class="dang" type="button" data-act="block" data-id="' + esc(o._id) + '">🚫 사업자 차단</button>';
   h += '<button class="dang" type="button" data-act="delete" data-id="' + esc(o._id) + '">🗑 삭제</button>';
   return h;
@@ -165,7 +192,13 @@ function orderCardHtml(o){
   var h = '<article class="ocard' + (st === "received" ? " new" : "") + '" data-id="' + esc(o._id) + '">';
   h += '<div class="ohead"><span class="badge ' + st + '">' + statusLabel(st) + '</span>'
     + '<span class="onum">' + esc(o.no || "") + '</span>'
+    + (isPaid(o) ? '<span class="paybadge ok">💰 결제 완료</span>' : (isUnpaid(o) ? '<span class="paybadge due">💸 미수</span>' : ''))
     + '<span class="otime">' + esc(orderHm(o)) + ' 접수</span></div>';
+  var prevDue = st !== "canceled" ? otherUnpaid(o) : [];
+  if (prevDue.length){
+    var dueSum = prevDue.reduce(function(a, x){ return a + Number(x.total || 0); }, 0);
+    h += '<div class="duewarn">⛔ 이 거래처 <b>이전 미수 ' + prevDue.length + '건 · ' + money(dueSum) + '원</b> — 미수금이 정리될 때까지 <b>다음 배달 보류</b> (당일 결제 원칙)</div>';
+  }
   h += '<div class="otop"><b class="oshop">' + esc(o.shopName || o.name || "상호 없음") + '</b>'
     + (o.manager ? '<p class="oman">담당 ' + esc(o.manager) + '</p>' : '') + '</div>';
 
@@ -177,6 +210,7 @@ function orderCardHtml(o){
   if (o.addr) h += rowHtml("배달주소", esc(o.addr), "", o.addr);
   h += rowHtml("받는 날", esc(o.slotLabel || o.eta || "—")
     + (o.slotPrev && o.slotPrev !== o.slotLabel ? ' <i class="oprev">(바꿈 · 원래 ' + esc(o.slotPrev) + ')</i>' : ''), "", "");
+  if (o.wishTime) h += rowHtml("희망 수령", '<b class="owish">⏰ ' + esc(o.wishTime) + '</b>', "", "");
   if (o.bizNo) h += rowHtml("사업자", esc(o.bizNo), "", o.bizNo);
   var indLb = o.industryLabel || ((typeof industryOf === "function" && industryOf(o.industry)) || {}).label;
   if (indLb) h += rowHtml("업종", esc(indLb), "", "");
@@ -197,6 +231,12 @@ function orderCardHtml(o){
     h += '</div>';
   }
   h += '<div class="ototal"><span>결제 금액 (무통장입금)</span><b>' + money(o.total || 0) + '원</b></div>';
+  if (isPaid(o) || isUnpaid(o)){
+    var pa = isPaid(o) && o.paidAt ? kstParts(new Date(o.paidAt).toISOString()) : null;
+    h += '<p class="opay ' + (isPaid(o) ? 'ok' : 'due') + '">' + (isPaid(o)
+      ? '✅ 입금 확인됨' + (pa ? ' · ' + esc(pa.ymd.slice(5)) + ' ' + esc(pa.hm) : '')
+      : '💸 미수 (입금 전) · 당일 결제 원칙' + (o.payRuleAgreed ? ' — 손님 동의함' : '')) + '</p>';
+  }
   if (o.memo) h += '<p class="omemo">📝 ' + esc(o.memo) + '</p>';
   if (state.slotEdit === o._id) h += slotEditorHtml(o);
   h += '<div class="oacts">' + actsHtml(o) + '</div>';
@@ -357,6 +397,25 @@ function setStatus(o, next){
   }).catch(function(){
     markBusy(o._id, false);
     toast("상태를 바꾸지 못했어요. 잠시 뒤 다시 눌러 주세요");
+  });
+}
+/* 입금 확인 / 미수로 되돌리기 — 주문 data 의 paid 만 바꿉니다 (상태·금액은 그대로) */
+function setPaid(o, paid){
+  if (!o || state.busy[o._id]) return;
+  markBusy(o._id, true);
+  var extra = { paid: !!paid, paidAt: paid ? Date.now() : null };
+  sbCall(SB_ORDERS + "?id=eq." + encodeURIComponent(o._id), {
+    method: "PATCH",
+    headers: { "Prefer": "return=minimal" },
+    body: JSON.stringify({ data: orderPayload(o, extra), updated_at: new Date().toISOString() })
+  }).then(function(){
+    for (var k in extra) o[k] = extra[k];
+    markBusy(o._id, false);
+    renderOrders(); renderNums();
+    toast((o.shopName || o.no) + (paid ? " · 입금 확인(결제 완료)으로 표시했어요" : " · 미수로 되돌렸어요"));
+  }).catch(function(){
+    markBusy(o._id, false);
+    toast("결제 표시를 바꾸지 못했어요. 잠시 뒤 다시 눌러 주세요");
   });
 }
 function deleteOrder(o){
@@ -662,6 +721,8 @@ function bindApp(){
       return;
     }
     if (act === "block"){ blockFromOrder(o); return; }
+    if (act === "paid"){ setPaid(o, true); return; }
+    if (act === "unpaid"){ setPaid(o, false); return; }
     if (act === "delete"){ deleteOrder(o); return; }
     setStatus(o, act);
   });

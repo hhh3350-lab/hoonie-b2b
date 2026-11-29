@@ -472,9 +472,9 @@ function renderCart(){
   h += '<p class="payhint">🏦 결제는 <b>무통장입금</b>만 받아요. 입금이 확인되면 준비를 시작합니다.</p>';
   body.innerHTML = h;
 
-  var ok = canOrder();
-  btn.disabled = !ok;
-  btn.textContent = ok ? money(subtotal()) + '원 주문서 작성' : shortGapText() || "최소주문금액을 확인해 주세요";
+  var ok = canOrder(), closed = orderClosed();
+  btn.disabled = !ok || closed;
+  btn.textContent = closed ? "주문 마감 · " + CLOSE_MSG : (ok ? money(subtotal()) + '원 주문서 작성' : shortGapText() || "최소주문금액을 확인해 주세요");
 }
 
 /* ────────────────────────────────────────────────
@@ -487,8 +487,13 @@ function kstDate(offsetDays){
 function kstHour(){
   return new Date(Date.now() + 9 * 3600000).getUTCHours();
 }
-/* 2026-11-27 사장님: 오늘 주문하면 내일 배달 — 마감은 밤 12시 (그날 안에만 주문하면 다음날 받음) */
-function cutoffPassed(){ return false; }
+/* 2026-11-29 사장님: 식자재 주문은 한국 시간 밤 10시(22:00)까지만 받습니다.
+   22:00~23:59 에는 주문서 보내기가 잠기고, 자정이 지나면 다시 '오늘 주문 → 내일 배달'로 받습니다. */
+var CUTOFF_HOUR = 22;
+var CLOSE_MSG = "식자재 주문은 밤 10시까지만 받습니다";
+var DONE_BY_MSG = "웬만하면 오후 3시 이전에 배송이 모두 완료됩니다";
+function orderClosed(){ return kstHour() >= CUTOFF_HOUR; }
+function cutoffPassed(){ return orderClosed(); }
 function weekdayOf(ymd){ var p = String(ymd || "").split("-"); return new Date(Number(p[0]), Number(p[1]) - 1, Number(p[2])).getDay(); }
 function isNoDeliveryDay(ymd){ return NO_DELIVERY_DAYS.indexOf(weekdayOf(ymd)) > -1; }
 function earliestDate(){
@@ -504,8 +509,26 @@ function dateLabel(ymd){
   return (d.getMonth() + 1) + "월 " + d.getDate() + "일(" + w + ")";
 }
 function cutoffLabel(){
+  if (orderClosed()) return "지금은 주문 마감 · " + CLOSE_MSG + " (자정 이후 다시 주문할 수 있어요)";
   var e = dateLabel(earliestDate());
-  return "밤 12시 마감 · 지금 주문하면 " + e + " 아침 배달";
+  return "밤 10시 마감 · 지금 주문하면 " + e + " 배달 · 오후 3시 전 완료";
+}
+/* 상단 배너 · 히어로 마감 문구 · 주문 버튼을 지금 시각(KST)에 맞춥니다 */
+var lastClosed = null;
+function renderCloseState(force){
+  var closed = orderClosed();
+  if (!force && closed === lastClosed) return;
+  lastClosed = closed;
+  var bar = $("#closeBar");
+  if (bar) bar.classList.toggle("late", closed);
+  var sub = $("#closeBarSub");
+  if (sub) sub.textContent = closed ? "지금은 주문 마감 시간이에요 · 자정 이후 다시 주문할 수 있어요" : DONE_BY_MSG;
+  var cn = $("#cutoffNote");
+  if (cn){ cn.textContent = cutoffLabel(); cn.classList.toggle("late", closed); }
+  if (state.biz){
+    if (state.view === "cart") renderCart();
+    if (state.view === "checkout") renderCheckout();
+  }
 }
 var TIMES = [
   { v: "07-09", label: "오전 7~9시 (오픈 전)" },
@@ -515,6 +538,29 @@ var TIMES = [
   { v: "15-17", label: "오후 3~5시" },
   { v: "call",  label: "시간 협의 (전화로)" }
 ];
+/* 희망 수령 시간 — 손님이 '몇 시쯤' 받고 싶은지 고르거나 직접 적습니다 (h: 받는 시간대 맞추기용) */
+var WISH_CHIPS = [
+  { t: "오전 7시", h: 7 }, { t: "오전 8시", h: 8 }, { t: "오전 9시", h: 9 }, { t: "오전 10시", h: 10 },
+  { t: "오전 11시", h: 11 }, { t: "낮 12시", h: 12 }, { t: "오후 1시", h: 13 }, { t: "오후 2시", h: 14 },
+  { t: "오후 3시", h: 15 }, { t: "아무 때나", h: -1 }
+];
+function slotForHour(h){
+  if (h < 0) return "";
+  if (h < 9) return "07-09";
+  if (h < 11) return "09-11";
+  if (h < 13) return "11-13";
+  if (h < 15) return "13-15";
+  return "15-17";
+}
+function renderWishChips(){
+  var box = $("#wishChips");
+  if (!box) return;
+  var cur = fieldVal("#fWish");
+  box.innerHTML = WISH_CHIPS.map(function(c){
+    var on = cur === c.t;
+    return '<button type="button" data-wish="' + esc(c.t) + '" data-wish-h="' + c.h + '" class="' + (on ? "on" : "") + '" aria-pressed="' + on + '">' + esc(c.t) + '</button>';
+  }).join("");
+}
 function timeLabel(v){
   for (var i = 0; i < TIMES.length; i++) if (TIMES[i].v === v) return TIMES[i].label;
   return "";
@@ -551,22 +597,24 @@ function renderCheckout(){
   var min = earliestDate();
   dIn.min = min;
   if (!dIn.value || dIn.value < min) dIn.value = min;
-  $("#fDateHint").textContent = "오늘 주문하면 " + dateLabel(min) + " 아침에 받을 수 있어요 (일요일은 배달 쉼)";
+  $("#fDateHint").textContent = "오늘 주문하면 " + dateLabel(min) + "에 받을 수 있어요 (밤 10시 마감 · 일요일은 배달 쉼)";
 
   if (!$("#fTime").value) $("#fTime").value = "07-09";
 
-  var ok = canOrder();
+  var ok = canOrder(), closed = orderClosed();
   var btn = $("#payBtn");
-  btn.disabled = !ok;
-  btn.textContent = ok ? money(sum) + "원 주문하기" : (shortGapText() || "품목을 담아 주세요");
-  $("#payWarn").hidden = ok;
-  $("#payWarn").textContent = ok ? "" : ("최소주문금액을 채워야 주문할 수 있어요 · " + shortGapText());
+  btn.disabled = !ok || closed;
+  btn.textContent = closed ? "주문 마감 · " + CLOSE_MSG : (ok ? money(sum) + "원 주문하기" : (shortGapText() || "품목을 담아 주세요"));
+  $("#payWarn").hidden = ok && !closed;
+  $("#payWarn").textContent = closed ? ("⏰ " + CLOSE_MSG + ". 지금은 주문을 보낼 수 없어요 · 자정 이후 다시 주문해 주세요.")
+    : (ok ? "" : ("최소주문금액을 채워야 주문할 수 있어요 · " + shortGapText()));
 }
 function renderTimeOptions(){
   var sel = $("#fTime");
   var h = '<option value="">받는 시간을 골라 주세요</option>';
   TIMES.forEach(function(t){ h += '<option value="' + t.v + '">' + t.label + '</option>'; });
   sel.innerHTML = h;
+  renderWishChips();
 }
 function fieldVal(id){ var el = $(id); return el ? String(el.value || "").trim() : ""; }
 function bad(el, on){ if (el) el.classList.toggle("bad", !!on); }
@@ -579,6 +627,7 @@ function readForm(){
     addr: fieldVal("#fAddr"),
     date: fieldVal("#fDate"),
     time: fieldVal("#fTime"),
+    wish: fieldVal("#fWish"),
     memo: fieldVal("#fMemo"),
     receiptType: fieldVal("#fReceipt") || "none",
     taxEmail: fieldVal("#fTaxEmail"),
@@ -586,7 +635,8 @@ function readForm(){
     depositor: fieldVal("#fDepositor"),
     regular: !!( $("#fRegular") && $("#fRegular").checked ),
     regularDays: $$("#regDays button.on").map(function(b){ return b.getAttribute("data-rday"); }),
-    agree: !!( $("#fAgree") && $("#fAgree").checked )
+    agree: !!( $("#fAgree") && $("#fAgree").checked ),
+    payAgree: !!( $("#fPayAgree") && $("#fPayAgree").checked )
   };
 }
 function receiptLabel(t){
@@ -610,6 +660,7 @@ function validate(f){
   ok = mark("#fAddr", f.addr.length >= 5) && ok;
   ok = mark("#fDate", !!f.date && f.date >= earliestDate() && !isNoDeliveryDay(f.date)) && ok;
   ok = mark("#fTime", !!f.time) && ok;
+  ok = mark("#fWish", f.wish.length > 0) && ok;
   if (f.receiptType !== "none"){
     var digits = String(f.receiptNo || "").replace(/[^0-9]/g, "");
     ok = mark("#fReceiptNo", digits.length >= 10) && ok;
@@ -618,10 +669,18 @@ function validate(f){
   }
   if (!f.agree){ $("#agreeBox").classList.add("bad"); ok = false; }
   else $("#agreeBox").classList.remove("bad");
+  /* 미수금 불가 · 당일 결제 원칙 — 동의해야 주문됩니다 */
+  if (!f.payAgree){ $("#payAgreeBox").classList.add("bad"); ok = false; }
+  else $("#payAgreeBox").classList.remove("bad");
 
+  if (!ok && !firstBad){
+    var ab = !f.agree ? $("#agreeBox") : $("#payAgreeBox");
+    if (ab && ab.scrollIntoView) ab.scrollIntoView({ behavior: "smooth", block: "center" });
+    toast(!f.agree ? "주문 조건 확인에 체크해 주세요" : "미수금 불가 · 당일 결제 원칙에 동의해 주세요");
+  }
   if (!ok && firstBad){
     firstBad.focus();
-    toast((firstBad === $("#fDate") && f.date && isNoDeliveryDay(f.date)) ? "일요일은 배달이 쉬어요 · 다른 날을 골라 주세요" : firstBad === $("#fReceiptNo")
+    toast(firstBad === $("#fWish") ? "희망 수령 시간을 골라 주시거나 직접 적어 주세요" : (firstBad === $("#fDate") && f.date && isNoDeliveryDay(f.date)) ? "일요일은 배달이 쉬어요 · 다른 날을 골라 주세요" : firstBad === $("#fReceiptNo")
       ? (f.receiptType === "income" ? "현금영수증 휴대폰번호를 확인해 주세요" : "사업자번호 10자리를 확인해 주세요")
       : "주문 정보를 확인해 주세요");
   }
@@ -684,6 +743,8 @@ function submitOrder(){
     gatePending(pend);
     return;
   }
+  /* 밤 10시(KST) 이후에는 주문을 받지 않습니다 — 화면을 열어 둔 채 시간이 지나도 여기서 한 번 더 막습니다 */
+  if (orderClosed()){ toast(CLOSE_MSG); renderCloseState(true); renderCheckout(); return; }
   if (!canOrder()){ toast(shortGapText() || "최소주문금액을 확인해 주세요"); return; }
   var f = readForm();
   if (!validate(f)) return;
@@ -697,6 +758,7 @@ function submitOrder(){
       showGate(null, BLOCKED_MSG);
       return;
     }
+    if (orderClosed()){ toast(CLOSE_MSG); renderCheckout(); return; }
     placeOrder(f);
   });
 }
@@ -725,6 +787,8 @@ function placeOrder(f){
     mode: "delivery", zone: "city",
     slot: (f.date === kstDate(1) ? "tomorrow_am" : "bulk_" + String(f.date).replace(/-/g, "")),
     slotLabel: slotLabel, eta: slotLabel,
+    deliverDate: f.date, deliverTime: f.time,
+    wishTime: f.wish,             /* 희망 수령 시간 (손님이 고르거나 직접 적은 값) */
     sub: sum, disc: 0, pay: "무통장입금", total: sum,
     name: f.shop + " (" + f.manager + ")",
     shopName: f.shop, manager: f.manager, phone: f.phone,
@@ -744,6 +808,9 @@ function placeOrder(f){
     industry: state.ind || "",
     industryLabel: (industryOf(state.ind) || {}).label || "",
     items: items,
+    /* 미수금 불가 · 무조건 당일 결제 원칙 동의 · 결제 상태(관리자에서 입금 확인) */
+    payRuleAgreed: true, payRuleAt: now.getTime(),
+    paid: false, paidAt: null,
     status: "received", statusAt: now.getTime()
   };
 
@@ -788,6 +855,7 @@ function renderDone(ord, saved){
     + '<div class="drow"><span>주문번호</span><b class="dno">' + esc(ord.no) + '</b>'
     +   '<button type="button" class="dcopy" data-copy-order="' + esc(ord.no) + '">복사</button></div>'
     + '<div class="drow"><span>받는 날</span><b>' + esc(ord.slotLabel) + '</b></div>'
+    + (ord.wishTime ? '<div class="drow"><span>희망 수령</span><b>' + esc(ord.wishTime) + '</b></div>' : '')
     + '<div class="drow"><span>상호</span><b>' + esc(ord.shopName) + ' · ' + esc(ord.manager) + '</b></div>'
     + (ord.bizNo ? '<div class="drow"><span>사업자번호</span><b>' + esc(ord.bizNo) + '</b></div>' : '')
     + '<div class="drow"><span>연락처</span><b>' + esc(ord.phone) + '</b></div>'
@@ -803,13 +871,14 @@ function renderDone(ord, saved){
   h += '</div>'
     + '<div class="dtotal"><span>입금할 금액</span><b>' + money(ord.total) + '원</b></div>'
     + '</div>';
+  h += '<div class="payrule done-rule"><b>⚠️ 미수금 불가 · 무조건 당일 결제</b><p>오늘 안에 입금해 주세요. <strong>미수금이 남아 있으면 다음 배달은 나가지 않습니다.</strong></p></div>';
   h += bankBoxHtml(ord.total);
   h += '<div class="dacts">'
     + '<button type="button" class="cta" data-new-order>새 주문 시작</button>'
     + '<a class="ghost" href="tel:' + esc(STORE.tel.replace(/[^0-9]/g, '')) + '">가게에 전화하기 (' + esc(STORE.tel) + ')</a>'
     + '</div>'
     + '<p class="dfoot">입금자명을 상호(가게 이름)와 같게 적어 주세요.<br>'
-    + '밤 12시 마감(오늘 주문 → 내일 배달) · 5만 원 이상 원주 시내 무료배달 · 문의 ' + esc(STORE.cs) + '</p>';
+    + '밤 10시 마감(오늘 주문 → 내일 배달) · 웬만하면 오후 3시 이전 배송 완료 · 5만 원 이상 원주 시내 무료배달 · 문의 ' + esc(STORE.cs) + '</p>';
   $("#doneBody").innerHTML = h;
 }
 
@@ -822,9 +891,9 @@ var POLICIES = {
     body: '<p class="polmeta">시행일 2026년 11월 26일 · 훈이네과일야채 반곡점 카페·식당 납품</p>'
       + '<h4>제1조 (목적)</h4><p>이 약관은 훈이네과일야채 반곡점(이하 “가게”)이 운영하는 식자재 주문 화면(이하 “사이트”)에서 카페·식당 등 사업자가 딸기·과일·채소를 납품받기 위해 주문하고 받는 데 필요한 조건과 절차를 정합니다.</p>'
       + '<h4>제2조 (상품과 가격)</h4><ul><li>표시 가격은 원화이며 부가세를 포함합니다.</li><li>신선식품은 입고 시세에 따라 가격이 바뀔 수 있고, 주문한 시점의 가격이 적용됩니다.</li><li>품목·규격·수량은 입고 사정에 따라 달라질 수 있으며, 이때는 고객센터로 먼저 연락드리고 금액을 조정하거나 환불해 드립니다.</li></ul>'
-      + '<h4>제3조 (주문과 계약 성립)</h4><ul><li>주문서를 보내면 가게가 내용을 확인한 뒤 접수하며, 그때 계약이 성립합니다.</li><li>배달은 원주 시내권만 가능하며, 그날 밤 12시까지 접수된 주문은 다음날 오전 배달을 원칙으로 합니다. 일요일에 받는 날이 걸리면 월요일 오전으로 접수됩니다.</li><li>주문 내용과 다르거나 연락이 닿지 않으면 가게가 주문을 취소할 수 있습니다.</li></ul>'
+      + '<h4>제3조 (주문과 계약 성립)</h4><ul><li>주문서를 보내면 가게가 내용을 확인한 뒤 접수하며, 그때 계약이 성립합니다.</li><li>배달은 원주 시내권만 가능하며, 식자재 주문은 <b>한국 시간 밤 10시까지만</b> 받으며, 그때까지 접수된 주문은 다음날 배달을 원칙으로 합니다. 웬만하면 오후 3시 이전에 배송이 모두 완료됩니다. 일요일에 받는 날이 걸리면 월요일 오전으로 접수됩니다.</li><li>주문 내용과 다르거나 연락이 닿지 않으면 가게가 주문을 취소할 수 있습니다.</li></ul>'
       + '<h4>제4조 (최소주문금액)</h4><p>배달 주문은 품목 구분 없이 합쳐서 50,000원 이상부터 가능하며, 원주 시내권은 배달비가 무료입니다.</p>'
-      + '<h4>제5조 (결제)</h4><ul><li>현재는 무통장입금(계좌입금)만 이용할 수 있습니다. 입금이 확인된 뒤 상품 준비와 배달이 시작됩니다.</li><li>가게는 카드번호 등 결제 정보를 저장하지 않습니다.</li></ul>'
+      + '<h4>제5조 (결제 · 미수금 불가)</h4><p class="polrule"><b>미수금 불가 · 무조건 당일 결제 원칙입니다. 미수금이 남아 있으면 다음 배달은 나가지 않습니다.</b></p><ul><li>현재는 무통장입금(계좌입금)만 이용할 수 있습니다. 입금이 확인된 뒤 상품 준비와 배달이 시작됩니다.</li><li>주문 대금은 주문한 날(늦어도 받는 날) 안에 입금해야 하며, 외상·후불(미수)은 받지 않습니다.</li><li>이전 주문의 미수금이 남아 있으면 새 주문은 미수금이 정리될 때까지 배달하지 않습니다.</li><li>가게는 카드번호 등 결제 정보를 저장하지 않습니다.</li></ul>'
       + '<h4>제6조 (배달과 수령)</h4><p>배달 권역·최소주문금액·배달 시간은 <b>배송 및 교환·환불 정책</b>에 따릅니다. 주문서에 적어 주신 담당자 연락처로 배달 전에 연락드릴 수 있습니다.</p>'
       + '<h4>제7조 (취소·교환·환불)</h4><p>주문 취소, 교환, 환불은 <b>배송 및 교환·환불 정책</b>에서 정한 기준과 절차에 따릅니다.</p>'
       + '<h4>제8조 (신선식품의 특성)</h4><p>과일·채소는 자연 상태 그대로라 크기·색·당도에 차이가 있을 수 있습니다. 규격은 박스·망 단위의 대용량 기준이며, 사진은 상품 이해를 돕기 위한 예시입니다.</p>'
@@ -838,7 +907,7 @@ var POLICIES = {
     title: "개인정보처리방침",
     body: '<p class="polmeta">시행일 2026년 11월 26일 · 훈이네과일야채 반곡점 카페·식당 납품</p>'
       + '<p>훈이네과일야채 반곡점(이하 “가게”)은 식자재 주문·배달과 문의 응대에 꼭 필요한 정보만 받고 아래와 같이 처리합니다.</p>'
-      + '<h4>1. 받는 정보</h4><ul><li><b>주문 시(필수)</b> 상호(가게 이름), 담당자 이름, 휴대폰번호, 배달 주소, 받는 날짜·시간, 주문 품목·수량·금액, 요청사항</li><li><b>선택</b> 입금자명, 현금영수증 발급용 사업자번호 또는 휴대폰번호</li><li>광고·추적을 위한 쿠키나 위치정보는 받지 않습니다. 로그인 없이 주문할 수 있습니다.</li></ul>'
+      + '<h4>1. 받는 정보</h4><ul><li><b>주문 시(필수)</b> 상호(가게 이름), 담당자 이름, 휴대폰번호, 배달 주소, 받는 날짜·시간·희망 수령 시간, 주문 품목·수량·금액, 요청사항</li><li><b>선택</b> 입금자명, 현금영수증 발급용 사업자번호 또는 휴대폰번호</li><li>광고·추적을 위한 쿠키나 위치정보는 받지 않습니다. 로그인 없이 주문할 수 있습니다.</li></ul>'
       + '<h4>2. 쓰는 목적</h4><ul><li>주문 접수·준비·배달 안내</li><li>주문 상태 안내와 문의 응대</li><li>계산서·현금영수증 발급과 거래 기록 보관(법령이 요구하는 범위)</li></ul><p>받은 정보를 위 목적 밖으로 쓰거나 광고 발송에 이용하지 않습니다.</p>'
       + '<h4>3. 보관과 파기</h4><ul><li>목적을 다한 정보는 지체 없이 파기합니다.</li><li>다만 전자상거래법에 따라 계약·청약철회 기록 5년, 대금결제·공급 기록 5년, 소비자 불만·분쟁 처리 기록 3년은 보관합니다.</li><li>전자 파일은 복구할 수 없게 삭제하고, 종이 문서는 분쇄합니다.</li></ul>'
       + '<h4>4. 다른 사람에게 주는 경우</h4><ul><li>원칙적으로 본인 동의 없이 제3자에게 제공하지 않습니다.</li><li>배달 담당 기사에게 상호·연락처·주소를 배달에 필요한 만큼만 알려 드립니다.</li><li>법령에 따라 수사기관 등이 적법하게 요청하는 경우에는 제공할 수 있습니다.</li></ul>'
@@ -854,8 +923,8 @@ var POLICIES = {
     body: '<p class="polmeta">시행일 2026년 11월 26일 · 훈이네과일야채 반곡점 카페·식당 납품</p>'
       + '<h4>1. 배달 권역</h4><ul><li>배달은 <b>원주 시내권만</b> 가능합니다. 시외·기업도시 등은 전화(010-7778-1573)로 문의해 주세요.</li><li>배달비는 무료이며 최소주문금액만 확인합니다.</li></ul>'
       + '<h4>2. 최소주문금액</h4><ul><li>품목 구분 없이 합쳐서 <b>50,000원 이상</b>이면 원주 시내 무료배달</li><li>최소주문금액에 못 미치면 주문 버튼이 잠깁니다.</li></ul>'
-      + '<h4>3. 마감과 배달 시간</h4><ul><li><b>밤 12시 마감</b>입니다. 오늘 주문하면 다음날 아침 배달을 원칙으로 합니다.</li><li><b>일요일은 배달하지 않습니다.</b> 일요일에 받는 날짜는 고를 수 없습니다.</li><li>주문서에서 받는 날짜와 시간(오전·오후)을 고를 수 있으며, 가게 사정에 따라 전화로 조정할 수 있습니다.</li><li>비·눈이나 도로 사정으로 늦어지면 먼저 연락드립니다.</li></ul>'
-      + '<h4>4. 신선식품 교환·환불</h4><p>과일·채소는 신선식품이라 받으신 날 상태를 확인해 주세요. 아래 경우에는 받은 날 고객센터로 알려 주시면 확인 후 <b>교환 또는 부분환불</b>로 보상해 드립니다.</p><ul><li>받은 날 상한·무른·곰팡이·파손 등 이상이 있는 경우</li><li>주문한 품목과 다르거나 수량이 모자란 경우</li><li>표시된 규격과 현저히 다른 경우</li></ul>'
+      + '<h4>3. 마감과 배달 시간</h4><ul><li><b>식자재 주문은 밤 10시까지만 받습니다</b>(한국 시간). 오늘 주문하면 다음날 배달을 원칙으로 합니다.</li><li><b>웬만하면 오후 3시 이전에 배송이 모두 완료됩니다.</b> 주문서에 희망 수령 시간을 적어 주시면 최대한 맞춰 드립니다.</li><li><b>일요일은 배달하지 않습니다.</b> 일요일에 받는 날짜는 고를 수 없습니다.</li><li>주문서에서 받는 날짜·시간대와 희망 수령 시간을 고를 수 있으며, 가게 사정에 따라 전화로 조정할 수 있습니다.</li><li>비·눈이나 도로 사정으로 늦어지면 먼저 연락드립니다.</li></ul>'
+      + '<h4>3-1. 결제</h4><p class="polrule"><b>미수금 불가 · 무조건 당일 결제 원칙입니다. 미수금이 남아 있으면 다음 배달은 나가지 않습니다.</b></p><h4>4. 신선식품 교환·환불</h4><p>과일·채소는 신선식품이라 받으신 날 상태를 확인해 주세요. 아래 경우에는 받은 날 고객센터로 알려 주시면 확인 후 <b>교환 또는 부분환불</b>로 보상해 드립니다.</p><ul><li>받은 날 상한·무른·곰팡이·파손 등 이상이 있는 경우</li><li>주문한 품목과 다르거나 수량이 모자란 경우</li><li>표시된 규격과 현저히 다른 경우</li></ul>'
       + '<h4>5. 교환·환불이 어려운 경우</h4><ul><li>수령한 다음 날 이후에 알려 주신 경우(다만 보관 중 이상이 생긴 것이 확인되면 상담해 드립니다)</li><li>이미 조리하셨거나 손질·보관을 잘못하신 경우</li><li>단순 변심으로 받으신 날 이후에 요청하신 경우</li></ul>'
       + '<h4>6. 환불 방법과 기한</h4><ul><li>무통장입금: 환불 계좌를 받아 3영업일 안에 보내 드립니다.</li><li>부분 환불은 실제 입금하신 금액을 기준으로 계산합니다.</li></ul>'
       + '<h4>7. 주문 취소</h4><p>준비를 시작하기 전(접수 단계)까지는 전화로 취소하실 수 있습니다. 준비가 시작된 신선식품은 취소가 어려울 수 있으니 빠르게 연락 주세요.</p>'
@@ -939,8 +1008,7 @@ function enterShop(biz, fresh){
   recoPull().then(function(changed){ if (changed && state.view === "shop") renderList(); });
   renderCart();
   renderCheckout();
-  $("#cutoffNote").textContent = cutoffLabel();
-  $("#cutoffNote").classList.toggle("late", cutoffPassed());
+  renderCloseState(true);
   $("#hdBizName").textContent = (biz && biz.bizName) ? biz.bizName : "사업자";
   applyBizToForm(biz);
   setView("shop");
@@ -1006,6 +1074,7 @@ function wireShop(){
   });
   $("#cartBack").addEventListener("click", function(){ setView("shop"); });
   $("#toCheckout").addEventListener("click", function(){
+    if (orderClosed()){ toast(CLOSE_MSG); renderCart(); return; }
     if (!canOrder()){ toast(shortGapText() || "최소주문금액을 확인해 주세요"); return; }
     renderCheckout();
     setView("checkout");
@@ -1030,6 +1099,20 @@ function wireShop(){
   $("#fDate").addEventListener("change", function(){ $("#fDate").classList.remove("bad"); });
   $("#fTime").addEventListener("change", function(){ $("#fTime").classList.remove("bad"); });
   $("#fAgree").addEventListener("change", function(){ $("#agreeBox").classList.remove("bad"); });
+  $("#fPayAgree").addEventListener("change", function(){ $("#payAgreeBox").classList.remove("bad"); });
+  /* 희망 수령 시간 — 칩을 누르면 칸에 채우고 받는 시간대도 맞춰 줍니다 · 직접 적어도 됩니다 */
+  $("#fWish").addEventListener("input", function(){ $("#fWish").classList.remove("bad"); renderWishChips(); });
+  $("#wishChips").addEventListener("click", function(e){
+    var b = e.target.closest ? e.target.closest("[data-wish]") : null;
+    if (!b) return;
+    $("#fWish").value = b.getAttribute("data-wish");
+    $("#fWish").classList.remove("bad");
+    var slot = slotForHour(Number(b.getAttribute("data-wish-h")));
+    if (slot){ $("#fTime").value = slot; $("#fTime").classList.remove("bad"); }
+    renderWishChips();
+  });
+  /* 밤 10시 마감 · 자정 재개를 열어 둔 화면에도 반영합니다 */
+  setInterval(function(){ renderCloseState(false); }, 30000);
   var rg = $("#fRegular");
   if (rg) rg.addEventListener("change", function(){ $("#regDays").hidden = !rg.checked; if (!rg.checked) $$("#regDays button").forEach(function(b){ b.classList.remove("on"); b.setAttribute("aria-pressed", "false"); }); });
 

@@ -412,3 +412,26 @@ body.hasbar{padding-bottom:88px}
 body.hasbar .toast{bottom:134px}
 #viewCart .toast,#viewCheckout .toast{bottom:100px}
 @media(min-width:700px){.toast{bottom:36px}}
+
+/* ── 2026-11-29 밤 10시 마감 · 희망 수령 시간 · 당일 결제 원칙 ── */
+.closebar{background:#FFF7E0;border-bottom:1px solid #F6DD9A;padding:8px 14px}
+.closebar p{margin:0;text-align:center;font-size:12.5px;line-height:1.5;letter-spacing:-.2px;color:#7C4A03}
+.closebar b{display:block;font-weight:800;color:#5B3700}
+.closebar span{display:block;font-size:11.5px;font-weight:700}
+.closebar.late{background:#FEECEB;border-bottom-color:#F7C6C1}
+.closebar.late p,.closebar.late b{color:#B42318}
+.cond-red{color:#B42318;font-weight:800}
+.wishchips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}
+.wishchips button{min-height:38px;padding:0 11px;border-radius:999px;border:1.5px solid #DCE3EC;background:#fff;font-size:13px;font-weight:800;color:var(--ink2);letter-spacing:-.2px}
+.wishchips button.on{background:var(--brand);border-color:var(--brand);color:#fff}
+.wishnote{margin:7px 0 0;padding:8px 10px;border-radius:10px;background:#EEF7F1;border:1px solid #CDE6D6;font-size:12.5px;line-height:1.5;color:#14532D;font-weight:700}
+.wishnote b{color:#0F5132}
+.payrule{margin:0 0 12px;padding:13px 14px;border:2px solid #E5484D;border-radius:14px;background:#FFF5F5;text-align:left}
+.payrule b{display:block;font-size:14.5px;font-weight:800;color:#B42318;letter-spacing:-.4px}
+.payrule p{margin:5px 0 0;font-size:13px;line-height:1.55;color:#7A271A;font-weight:700}
+.payrule strong{color:#B42318}
+.payrule.done-rule{margin:14px 0 12px}
+.agree.payagree{margin-top:10px;border-color:#F3B4AE;background:#FFFBFA}
+.agree.payagree.bad{border-color:var(--red);background:#FFF1F0}
+.polrule{padding:9px 11px;border-radius:10px;background:#FFF5F5;border:1.5px solid #F3B4AE;color:#B42318}
+.bankbox .bbwarn b{color:#B42318}

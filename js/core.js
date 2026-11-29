@@ -238,7 +238,9 @@ function pushNewOrderAlert(ord){
   try {
     if (!ord || !window.fetch) return;
     var body = "[반곡점 납품] "  + ord.no + " · " + (ord.shopName || ord.name || "")
-      + " · " + money(ord.total) + "원 · 받는 날 " + (ord.slotLabel || "");
+      + " · " + money(ord.total) + "원 · 받는 날 " + (ord.slotLabel || "")
+      + (ord.wishTime ? " · 희망 수령 " + ord.wishTime : "")
+      + "\n결제: 미수(입금 전) · 당일 결제 원칙 동의함";
     fetch(NTFY_URL, {
       method: "POST",
       headers: {
@@ -295,7 +297,7 @@ function bankBoxHtml(total){
     + '<div class="bbt"><span class="bbi">🏦</span>무통장입금 계좌</div>'
     + '<div class="bbno"><b>' + esc(BANK.bank) + '</b>' + esc(BANK.no) + '</div>'
     + '<div class="bbh">예금주: ' + esc(BANK.holder) + '</div>'
-    + '<div class="bbwarn">입금이 확인된 후 상품을 준비해 배달을 출발합니다.</div>'
+    + '<div class="bbwarn">입금이 확인된 후 상품을 준비해 배달을 출발합니다. <b>미수금 불가 · 무조건 당일 결제</b> — 미수금이 남아 있으면 다음 배달은 나가지 않습니다.</div>'
     + '<button type="button" class="bbcopy" data-copy-account>📋 계좌번호 복사</button>'
     + (total
         ? '<p class="bbnote">입금하실 금액: <b>' + money(total) + '원</b> · 입금자명을 상호(가게 이름)와 같게 적어 주세요.</p>'
