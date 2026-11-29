@@ -84,14 +84,37 @@ function subtotal(){
   for (var i = 0; i < lines.length; i++) s += lines[i].sum;
   return s;
 }
-/* 최소주문 — 품목 구분 없이 합쳐서 MIN_ORDER(5만 원) 이상이면 원주 시내 무료배달 */
-function catRequirements(){
-  var t = subtotal();
-  return t > 0 ? [{ min: MIN_ORDER, total: t, gap: Math.max(0, MIN_ORDER - t) }] : [];
+/* 배송 지역 (2026-11-30 사장님)
+   원주 시내권: 품목 합쳐서 5만 원(MIN_ORDER) 이상 무료배달
+   원주 시내권 밖(시외): 10만 원 이상 주문 가능 · 퀵으로 배송 */
+var MIN_ORDER_OUT = 100000;
+var AREA_KEY = "hoonie_bulk_area_v1";
+state.area = (function(){ try { return localStorage.getItem(AREA_KEY) === "out" ? "out" : "city"; } catch (e) { return "city"; } })();
+function isOutArea(){ return state.area === "out"; }
+function minOrder(){ return isOutArea() ? MIN_ORDER_OUT : MIN_ORDER; }
+function areaLabel(){ return isOutArea() ? "원주 시내권 밖 · 퀵 배송" : "원주 시내 · 무료배달"; }
+function feeText(){ return isOutArea() ? "퀵 배송 (원주 시내권 밖)" : "무료 (원주 시내권)"; }
+function setArea(a){
+  state.area = a === "out" ? "out" : "city";
+  try { localStorage.setItem(AREA_KEY, state.area); } catch (e) {}
+  if (state.view === "cart") renderCart();
+  if (state.view === "checkout") renderCheckout();
+  updateCartbar();
 }
-function canOrder(){ return cartLines().length > 0 && subtotal() >= MIN_ORDER; }
+function areaChipsHtml(){
+  return '<div class="areachips" role="group" aria-label="배송 지역">'
+    + '<button type="button" data-area="city" class="' + (isOutArea() ? '' : 'on') + '" aria-pressed="' + !isOutArea() + '">🛵 원주 시내<i>5만 원 이상 · 무료배달</i></button>'
+    + '<button type="button" data-area="out" class="' + (isOutArea() ? 'on' : '') + '" aria-pressed="' + isOutArea() + '">🚚 원주 시내권 밖<i>10만 원 이상 · 퀵 배송</i></button>'
+    + '</div>';
+}
+/* 최소주문 — 품목 구분 없이 합쳐서 지역별 최소금액 이상이면 주문 가능 */
+function catRequirements(){
+  var t = subtotal(), m = minOrder();
+  return t > 0 ? [{ min: m, total: t, gap: Math.max(0, m - t) }] : [];
+}
+function canOrder(){ return cartLines().length > 0 && subtotal() >= minOrder(); }
 function shortGapText(){
-  var t = subtotal(), g = MIN_ORDER - t;
+  var t = subtotal(), g = minOrder() - t;
   return (t > 0 && g > 0) ? money(g) + "원 더 담으면 주문할 수 있어요" : "";
 }
 function addToCart(id, delta){
@@ -435,11 +458,12 @@ function minBoxHtml(withBar){
   var req = catRequirements();
   if (!req.length) return "";
   var r = req[0], ok = r.gap === 0, pct = Math.min(100, Math.round(r.total / r.min * 100));
-  return '<section class="minsec"><h2 class="sec-t">무료배달 최소주문</h2>'
+  return '<section class="minsec"><h2 class="sec-t">배송 지역 · 최소주문</h2>'
+    + areaChipsHtml()
     + '<div class="minbox' + (ok ? " ok" : "") + '">'
-    +   '<div class="minhead"><b>🛵 원주 시내 무료배달</b><span>' + money(r.total) + ' / ' + money(r.min) + '원</span></div>'
+    +   '<div class="minhead"><b>' + (isOutArea() ? '🚚 원주 시내권 밖 · 퀵 배송' : '🛵 원주 시내 무료배달') + '</b><span>' + money(r.total) + ' / ' + money(r.min) + '원</span></div>'
     +   (withBar ? '<div class="bar"><i style="width:' + pct + '%"></i></div>' : "")
-    +   '<p class="minnote">' + (ok ? "최소주문금액을 채웠어요 · 무료배달로 받아요" : money(r.gap) + "원 더 담으면 주문할 수 있어요 (품목 구분 없이 합산)") + '</p>'
+    +   '<p class="minnote">' + (ok ? (isOutArea() ? "최소주문금액을 채웠어요 · 퀵으로 보내 드려요" : "최소주문금액을 채웠어요 · 무료배달로 받아요") : money(r.gap) + "원 더 담으면 주문할 수 있어요 (품목 구분 없이 합산)") + '</p>'
     + '</div></section>';
 }
 function renderCart(){
@@ -448,7 +472,7 @@ function renderCart(){
   var btn = $("#toCheckout");
   if (!lines.length){
     body.innerHTML = '<div class="empty cart-empty"><span class="em">🛒</span><b>장바구니가 비어 있어요</b>'
-      + '딸기·과일·야채를 담아 보세요.<br><span class="em-sub">5만 원 이상이면 원주 시내 무료배달이에요.</span>'
+      + '딸기·과일·야채를 담아 보세요.<br><span class="em-sub">원주 시내는 5만 원 이상 무료배달 · 시내권 밖은 10만 원 이상 퀵 배송이에요.</span>'
       + '<div class="em-act"><button type="button" data-go-shop>상품 보러 가기</button>'
       + (lastOrderItems().length ? '<button type="button" data-reorder>🔁 지난 주문 그대로 담기</button>' : '') + '</div></div>';
     btn.disabled = true;
@@ -473,7 +497,7 @@ function renderCart(){
   });
   h += '</section>';
   h += '<section class="csum-box"><div class="srow"><span>상품 합계</span><b>' + money(subtotal()) + '원</b></div>'
-    + '<div class="srow"><span>배달비</span><b>무료 (원주 시내권)</b></div>'
+    + '<div class="srow"><span>배달비</span><b>' + feeText() + '</b></div>'
     + '<div class="srow tot"><span>결제 금액</span><b>' + money(subtotal()) + '원</b></div></section>';
   h += minBoxHtml(true);
   h += '<p class="payhint">🏦 결제는 <b>무통장입금</b>만 받아요. 입금이 확인되면 준비를 시작합니다.</p>';
@@ -604,6 +628,7 @@ function renderCheckout(){
   });
   $("#ckLines").innerHTML = h;
   $("#ckSub").textContent = money(sum) + "원";
+  if ($("#ckFee")) $("#ckFee").textContent = feeText();
   $("#ckTotal").textContent = money(sum) + "원";
   $("#ckBank").innerHTML = bankBoxHtml(sum);
   $("#ckMin").innerHTML = minBoxHtml(true);
@@ -801,7 +826,7 @@ function placeOrder(f){
     no: no, at: now.getTime(),
     time: two(now.getHours()) + ":" + two(now.getMinutes()),
     channel: CHANNEL, channelLabel: "반곡점 카페·식당 납품", branch: BRANCH,
-    mode: "delivery", zone: "city",
+    mode: "delivery", zone: isOutArea() ? "out" : "city", zoneLabel: areaLabel(),
     slot: (f.date === kstDate(1) ? "tomorrow_am" : "bulk_" + String(f.date).replace(/-/g, "")),
     slotLabel: slotLabel, eta: slotLabel,
     deliverDate: f.date, deliverTime: f.time,
@@ -895,7 +920,7 @@ function renderDone(ord, saved){
     + '<a class="ghost" href="tel:' + esc(STORE.tel.replace(/[^0-9]/g, '')) + '">가게에 전화하기 (' + esc(STORE.tel) + ')</a>'
     + '</div>'
     + '<p class="dfoot">입금자명을 상호(가게 이름)와 같게 적어 주세요.<br>'
-    + '과일·확정 품목은 언제든 주문 → 다음날 배달 · 확정 아닌 야채는 밤 10시 마감 · 웬만하면 오후 3시 이전 배송 완료 · 5만 원 이상 원주 시내 무료배달 · 문의 ' + esc(STORE.cs) + '</p>';
+    + '과일·확정 품목은 언제든 주문 → 다음날 배달 · 확정 아닌 야채는 밤 10시 마감 · 웬만하면 오후 3시 이전 배송 완료 · 원주 시내 5만 원 이상 무료배달 · 시내권 밖 10만 원 이상 퀵 배송 · 문의 ' + esc(STORE.cs) + '</p>';
   $("#doneBody").innerHTML = h;
 }
 
@@ -908,8 +933,8 @@ var POLICIES = {
     body: '<p class="polmeta">시행일 2026년 11월 26일 · 훈이네과일야채 반곡점 카페·식당 납품</p>'
       + '<h4>제1조 (목적)</h4><p>이 약관은 훈이네과일야채 반곡점(이하 “가게”)이 운영하는 식자재 주문 화면(이하 “사이트”)에서 카페·식당 등 사업자가 딸기·과일·채소를 납품받기 위해 주문하고 받는 데 필요한 조건과 절차를 정합니다.</p>'
       + '<h4>제2조 (상품과 가격)</h4><ul><li>표시 가격은 원화이며 부가세를 포함합니다.</li><li>신선식품은 입고 시세에 따라 가격이 바뀔 수 있고, 주문한 시점의 가격이 적용됩니다.</li><li>품목·규격·수량은 입고 사정에 따라 달라질 수 있으며, 이때는 고객센터로 먼저 연락드리고 금액을 조정하거나 환불해 드립니다.</li></ul>'
-      + '<h4>제3조 (주문과 계약 성립)</h4><ul><li>주문서를 보내면 가게가 내용을 확인한 뒤 접수하며, 그때 계약이 성립합니다.</li><li>배달은 원주 시내권만 가능하며, 식자재 주문은 <b>한국 시간 밤 10시까지만</b> 받으며, 그때까지 접수된 주문은 다음날 배달을 원칙으로 합니다. 웬만하면 오후 3시 이전에 배송이 모두 완료됩니다. 일요일에 받는 날이 걸리면 월요일 오전으로 접수됩니다.</li><li>주문 내용과 다르거나 연락이 닿지 않으면 가게가 주문을 취소할 수 있습니다.</li></ul>'
-      + '<h4>제4조 (최소주문금액)</h4><p>배달 주문은 품목 구분 없이 합쳐서 50,000원 이상부터 가능하며, 원주 시내권은 배달비가 무료입니다.</p>'
+      + '<h4>제3조 (주문과 계약 성립)</h4><ul><li>주문서를 보내면 가게가 내용을 확인한 뒤 접수하며, 그때 계약이 성립합니다.</li><li>원주 시내권은 직접 배달하고, 원주 시내권 밖(시외)은 퀵으로 배송합니다. 주문은 언제든 받으며 다음날 배달을 원칙으로 하되, 확정 단가가 아닌 야채는 <b>한국 시간 밤 10시까지</b> 주문해야 다음날 받을 수 있습니다. 웬만하면 오후 3시 이전에 배송이 모두 완료됩니다. 일요일에 받는 날이 걸리면 월요일 오전으로 접수됩니다.</li><li>주문 내용과 다르거나 연락이 닿지 않으면 가게가 주문을 취소할 수 있습니다.</li></ul>'
+      + '<h4>제4조 (최소주문금액)</h4><p>품목 구분 없이 합쳐서 원주 시내권은 50,000원 이상(배달비 무료), 원주 시내권 밖은 100,000원 이상(퀵 배송)부터 주문할 수 있습니다.</p>'
       + '<h4>제5조 (결제 · 미수금 불가)</h4><p class="polrule"><b>미수금 불가 · 무조건 당일 결제 원칙입니다. 미수금이 남아 있으면 다음 배달은 나가지 않습니다.</b></p><ul><li>현재는 무통장입금(계좌입금)만 이용할 수 있습니다. 입금이 확인된 뒤 상품 준비와 배달이 시작됩니다.</li><li>주문 대금은 주문한 날(늦어도 받는 날) 안에 입금해야 하며, 외상·후불(미수)은 받지 않습니다.</li><li>이전 주문의 미수금이 남아 있으면 새 주문은 미수금이 정리될 때까지 배달하지 않습니다.</li><li>가게는 카드번호 등 결제 정보를 저장하지 않습니다.</li></ul>'
       + '<h4>제6조 (배달과 수령)</h4><p>배달 권역·최소주문금액·배달 시간은 <b>배송 및 교환·환불 정책</b>에 따릅니다. 주문서에 적어 주신 담당자 연락처로 배달 전에 연락드릴 수 있습니다.</p>'
       + '<h4>제7조 (취소·교환·환불)</h4><p>주문 취소, 교환, 환불은 <b>배송 및 교환·환불 정책</b>에서 정한 기준과 절차에 따릅니다.</p>'
@@ -938,9 +963,9 @@ var POLICIES = {
   shipping: {
     title: "배송 및 교환·환불 정책",
     body: '<p class="polmeta">시행일 2026년 11월 26일 · 훈이네과일야채 반곡점 카페·식당 납품</p>'
-      + '<h4>1. 배달 권역</h4><ul><li>배달은 <b>원주 시내권만</b> 가능합니다. 시외·기업도시 등은 전화(010-7778-1573)로 문의해 주세요.</li><li>배달비는 무료이며 최소주문금액만 확인합니다.</li></ul>'
-      + '<h4>2. 최소주문금액</h4><ul><li>품목 구분 없이 합쳐서 <b>50,000원 이상</b>이면 원주 시내 무료배달</li><li>최소주문금액에 못 미치면 주문 버튼이 잠깁니다.</li></ul>'
-      + '<h4>3. 마감과 배달 시간</h4><ul><li><b>식자재 주문은 밤 10시까지만 받습니다</b>(한국 시간). 오늘 주문하면 다음날 배달을 원칙으로 합니다.</li><li><b>웬만하면 오후 3시 이전에 배송이 모두 완료됩니다.</b> 주문서에 희망 수령 시간을 적어 주시면 최대한 맞춰 드립니다.</li><li><b>일요일은 배달하지 않습니다.</b> 일요일에 받는 날짜는 고를 수 없습니다.</li><li>주문서에서 받는 날짜·시간대와 희망 수령 시간을 고를 수 있으며, 가게 사정에 따라 전화로 조정할 수 있습니다.</li><li>비·눈이나 도로 사정으로 늦어지면 먼저 연락드립니다.</li></ul>'
+      + '<h4>1. 배달 권역</h4><ul><li><b>원주 시내권</b>은 가게가 직접 배달하며 배달비는 무료입니다.</li><li><b>원주 시내권 밖(시외)</b>은 <b>퀵으로 배송</b>합니다. 궁금한 점은 전화(010-7778-1573)로 문의해 주세요.</li></ul>'
+      + '<h4>2. 최소주문금액</h4><ul><li>품목 구분 없이 합쳐서 원주 시내 <b>50,000원 이상</b>(무료배달), 원주 시내권 밖 <b>100,000원 이상</b>(퀵 배송)</li><li>최소주문금액에 못 미치면 주문 버튼이 잠깁니다.</li></ul>'
+      + '<h4>3. 마감과 배달 시간</h4><ul><li>주문은 언제든 받으며, 오늘 주문하면 다음날 배달을 원칙으로 합니다. <b>확정 단가가 아닌 야채는 밤 10시(한국 시간)까지</b> 주문해야 다음날 받을 수 있고, 지나면 모레 배달입니다.</li><li><b>웬만하면 오후 3시 이전에 배송이 모두 완료됩니다.</b> 주문서에 희망 수령 시간을 적어 주시면 최대한 맞춰 드립니다.</li><li><b>일요일은 배달하지 않습니다.</b> 일요일에 받는 날짜는 고를 수 없습니다.</li><li>주문서에서 받는 날짜·시간대와 희망 수령 시간을 고를 수 있으며, 가게 사정에 따라 전화로 조정할 수 있습니다.</li><li>비·눈이나 도로 사정으로 늦어지면 먼저 연락드립니다.</li></ul>'
       + '<h4>3-1. 결제</h4><p class="polrule"><b>미수금 불가 · 무조건 당일 결제 원칙입니다. 미수금이 남아 있으면 다음 배달은 나가지 않습니다.</b></p><h4>4. 신선식품 교환·환불</h4><p>과일·채소는 신선식품이라 받으신 날 상태를 확인해 주세요. 아래 경우에는 받은 날 고객센터로 알려 주시면 확인 후 <b>교환 또는 부분환불</b>로 보상해 드립니다.</p><ul><li>받은 날 상한·무른·곰팡이·파손 등 이상이 있는 경우</li><li>주문한 품목과 다르거나 수량이 모자란 경우</li><li>표시된 규격과 현저히 다른 경우</li></ul>'
       + '<h4>5. 교환·환불이 어려운 경우</h4><ul><li>수령한 다음 날 이후에 알려 주신 경우(다만 보관 중 이상이 생긴 것이 확인되면 상담해 드립니다)</li><li>이미 조리하셨거나 손질·보관을 잘못하신 경우</li><li>단순 변심으로 받으신 날 이후에 요청하신 경우</li></ul>'
       + '<h4>6. 환불 방법과 기한</h4><ul><li>무통장입금: 환불 계좌를 받아 3영업일 안에 보내 드립니다.</li><li>부분 환불은 실제 입금하신 금액을 기준으로 계산합니다.</li></ul>'
@@ -987,7 +1012,8 @@ function updateCartbar(){
   $("#cbBadge").textContent = n;
   $("#cbAmt").textContent = money(sum) + "원";
   var lab = $("#cbLabel");
-  if (lab) lab.textContent = sum >= MIN_ORDER ? "장바구니 보기 · 무료배달" : "무료배달까지 " + money(MIN_ORDER - sum) + "원";
+  var mo = minOrder();
+  if (lab) lab.textContent = sum >= mo ? (isOutArea() ? "장바구니 보기 · 퀵 배송" : "장바구니 보기 · 무료배달") : (isOutArea() ? "퀵 배송 최소주문까지 " : "무료배달까지 ") + money(mo - sum) + "원";
 }
 function setQuery(v){
   state.q = v;
@@ -1034,6 +1060,10 @@ function enterShop(biz, fresh){
 }
 
 function init(){
+  document.addEventListener("click", function(e){
+    var b = e.target.closest ? e.target.closest("[data-area]") : null;
+    if (b) setArea(b.getAttribute("data-area"));
+  });
   initGate();
   wireShop();
   loadCart();

@@ -215,6 +215,7 @@ function orderCardHtml(o){
     h += rowHtml("연락처", '<a class="v" href="tel:' + esc(tel) + '">' + esc(o.phone) + '</a>', o.phone, o.phone);
   }
   if (o.addr) h += rowHtml("배달주소", esc(o.addr), "", o.addr);
+  if (o.zone === "out") h += rowHtml("배송", "🚚 원주 시내권 밖 · 퀵 배송", "", "");
   h += rowHtml("받는 날", esc(o.slotLabel || o.eta || "—")
     + (o.slotPrev && o.slotPrev !== o.slotLabel ? ' <i class="oprev">(바꿈 · 원래 ' + esc(o.slotPrev) + ')</i>' : ''), "", "");
   if (o.wishTime) h += rowHtml("희망 수령", '<b class="owish">⏰ ' + esc(o.wishTime) + '</b>', "", "");
