@@ -1,7 +1,7 @@
 /* catalog.js — 훈이네과일야채 반곡점 · 카페·식당 납품 상품 목록
    2026-11-27 단구점 식자재몰(huns-fruit/food)을 바탕으로 반곡점 카페(케이크·디저트) 납품용으로 다시 꾸렸습니다.
    주력: 딸기 → 디저트·음료 과일 / 서브: 야채 · 계란·두부·콩나물
-   ※ 딸기·계란 가격은 사장님 확정 전 임시 값입니다 (단구점 소매가보다 낮게 잡아 둠). 과일·야채는 식자재몰 단가 그대로.
+   ※ 계란 가격은 사장님 확정 전 임시 값입니다. 딸기 도매가는 2026-11-29 확정. 과일·야채는 식자재몰 단가 그대로.
    사진: 이 저장소 img/fruit/ · 식자재몰·소매몰 사진(절대 주소). 사진이 없으면 색 타일 + 이모지로 보입니다. */
 
 var IMG = {
@@ -73,13 +73,18 @@ var USES = [
   { key: "kitchen", label: "식당 주방", emoji: "🍲" }
 ];
 
-/* 🍓 딸기·베리 — 반곡점 주력. 크기별로 쓰임새를 적어 카페에서 고르기 쉽게 */
+/* 🍓 딸기·베리 — 반곡점 주력. 2026-11-29 사장님 확정 도매가표 (500g 1팩 · 스치 1kg)
+   원형 3×3~4 12,800 · 원형 3×4~5 11,000 · 4×5 1단 11,500 · 3×4 2단 11,000 · 3×3 2단 9,500 · 3×5 2단 9,500 · 스치 4번 18,000 · 스치 2번 22,800 */
 var BERRIES = [
-  { id: "berry-schi-1kg", name: "스치딸기", unit: "1kg", price: 22000, img: "strawberry", badge: "도매가", use: ["drink", "cake"], desc: "딸기라떼·딸기청·생과일주스·잼용으로 알뜰하게" },
-  { id: "berry-3x4", name: "딸기 3×4", unit: "500g 1팩", price: 12000, img: "strawberry", badge: "도매가", use: ["cake"], desc: "모양이 고르고 큼직해 홀케이크·쇼트케이크 위에 올리기 좋아요" },
-  { id: "berry-3x5", name: "딸기 중과 (3×5)", unit: "1팩 · 생크림·타르트", price: 9900, img: "strawberry", use: ["cake", "drink"], desc: "타르트·생크림 케이크 속, 컵과일에 알맞은 크기" },
-  { id: "berry-4x5", name: "딸기 소과 (4×5)", unit: "1팩 · 라떼·청·주스", price: 7200, img: "strawberry", badge: "인기", use: ["drink"], desc: "딸기라떼·딸기청·생과일주스용으로 가성비 좋아요" },
-  { id: "berry-box-2kg", name: "딸기 업소용", unit: "1박스 · 2kg", price: 46100, img: "strawberry", badge: "업소추천", use: ["cake", "drink"], desc: "겨울 시즌 · 디저트·음료 대량 사용" },
+  { id: "berry-won-3x3x4", name: "원형 딸기 3×3~4", unit: "500g 1팩", price: 12800, img: "strawberry", badge: "도매가", use: ["cake"], desc: "원형 트레이 3×3~4 · 가장 큰 사이즈 · 홀케이크 위 데코용" },
+  { id: "berry-won-3x4x5", name: "원형 딸기 3×4~5", unit: "500g 1팩", price: 11000, img: "strawberry", badge: "도매가", use: ["cake"], desc: "원형 트레이 3×4~5 · 쇼트케이크·컵과일 데코에" },
+  { id: "berry-4x5", name: "딸기 4×5 1단", unit: "500g 1팩", price: 11500, img: "strawberry", badge: "도매가", use: ["drink", "cake"], desc: "4×5 1단 · 라떼·청·케이크 속에 두루" },
+  { id: "berry-3x4", name: "딸기 3×4 2단", unit: "500g 1팩", price: 11000, img: "strawberry", badge: "도매가", use: ["cake"], desc: "3×4 2단 · 모양이 고른 편 · 케이크 속·샌드에" },
+  { id: "berry-3x3-2dan", name: "딸기 3×3 2단", unit: "500g 1팩", price: 9500, img: "strawberry", use: ["cake", "drink"], desc: "3×3 2단 · 타르트·컵과일 가성비" },
+  { id: "berry-3x5", name: "딸기 3×5 2단", unit: "500g 1팩", price: 9500, img: "strawberry", use: ["drink"], desc: "3×5 2단 · 라떼·청·주스용 가성비" },
+  { id: "berry-schi-4", name: "스치 4번", unit: "1kg", price: 18000, img: "strawberry", use: ["drink", "cake"], desc: "스치딸기 4번 · 1kg · 주스·청 대량용" },
+  { id: "berry-schi-1kg", name: "스치 2번", unit: "1kg", price: 22800, img: "strawberry", badge: "업소추천", use: ["drink", "cake"], desc: "스치딸기 2번 · 1kg · 생과일·생크림 케이크에" },
+  { id: "berry-box-2kg", name: "딸기 업소용", unit: "1박스 · 2kg", price: 46100, img: "strawberry", use: ["cake", "drink"], desc: "겨울 시즌 · 디저트·음료 대량 사용" },
   { id: "berry-blueberry-fresh", name: "생블루베리 (칠레)", unit: "125g×12팩 1박스", price: 43000, img: "blueberry", use: ["cake", "brunch"], desc: "타르트·요거트볼 토핑" },
   { id: "berry-blueberry-frozen", name: "냉동 블루베리", unit: "1kg", price: 9500, img: "blueberry", use: ["drink"], desc: "스무디·에이드·청 만들기" }
 ];
@@ -220,9 +225,9 @@ BULK_VEGETABLES.forEach(function(p){
   PRODUCTS.push(p);
 });
 
-/* ── 지금 파는 품목 (2026-11-27 밤 사장님: 도매가 딸기 2가지만 열고 나머지는 모두 품절) ──
+/* ── 지금 파는 품목 (2026-11-29 밤 사장님 확정 도매가표 딸기 8종만 열고, 나머지 품목은 그대로 두고 품절) ──
    다시 열 품목은 이 목록에 id 를 넣거나, 사장님 페이지 '🛒 품목·가격'에서 판매중으로 바꾸면 됩니다. */
-var ON_SALE = ["berry-schi-1kg", "berry-3x4"];
+var ON_SALE = ["berry-won-3x3x4", "berry-won-3x4x5", "berry-4x5", "berry-3x4", "berry-3x3-2dan", "berry-3x5", "berry-schi-4", "berry-schi-1kg"];
 PRODUCTS.forEach(function(p){ p.soldout = ON_SALE.indexOf(p.id) < 0; });
 /* 파는 품목이 각 구분 맨 위에 오게 (같은 구분 안에서 순서만 바꿈) */
 PRODUCTS = PRODUCTS.map(function(p, i){ return { p: p, i: i }; })
