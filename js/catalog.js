@@ -91,11 +91,35 @@ var BERRIES = [
 
 /* 🍊 디저트·음료 과일 — 식자재몰 박스 단가 그대로 */
 var DESSERT_FRUITS = [
+  /* 11/29 밤 사장님 도매가 (판매 중) */
+  { id: "fruit-shine-3kg-6", name: "샤인머스캣", unit: "3kg · 6수", price: 9900, img: "shine", badge: "케이크 추천", use: ["cake"] },
+  { id: "fruit-shine-3kg-4", name: "샤인머스캣", unit: "3kg · 4수", price: 13500, img: "shine", use: ["cake"] },
+  { id: "fruit-pineapple", name: "파인애플 (B급)", unit: "7~8수 1박스", price: 13800, img: "pineapple", use: ["drink","cake"] },
+  { id: "fruit-pineapple-1", name: "파인애플 (B급)", unit: "1개", price: 2500, img: "pineapple", use: ["drink","cake"] },
+  { id: "fruit-banana-1-b", name: "바나나 (B급)", unit: "1송이 · 필리핀", price: 1000, img: "banana", use: ["drink","brunch"] },
+  { id: "fruit-banana-1-a", name: "바나나 (A급)", unit: "1송이 · 필리핀/베트남", price: 3500, img: "banana", use: ["drink","brunch"] },
+  { id: "fruit-banana", name: "바나나 (B급)", unit: "1박스 · 12~14수", price: 10000, img: "banana", badge: "인기", use: ["drink","brunch"], desc: "바나나라떼·스무디·브런치" },
+  { id: "fruit-banana-box-a", name: "바나나 (A급)", unit: "1박스 · 5~7수", price: 24000, img: "banana", use: ["drink","brunch"] },
+  { id: "fruit-pomegranate", name: "석류", unit: "1통", price: 4600, img: "pomegranate", use: ["drink"] },
+  { id: "fruit-kiwi-gold-kr", name: "골드키위 (국내산)", unit: "10개", price: 6000, img: "kiwi", use: ["cake","drink"] },
+  { id: "fruit-kiwi-green", name: "그린키위 (국내산)", unit: "20개", price: 7000, img: "kiwi", use: ["drink"] },
+  { id: "fruit-tomato-23-b", name: "완숙 토마토 (B급)", unit: "5kg · 2~3번", price: 6500, img: "tomato", use: ["brunch","kitchen"] },
+  { id: "fruit-tomato-black", name: "흑토마토", unit: "2kg 1박스", price: 4500, img: "tomato", use: ["brunch","kitchen"] },
+  { id: "fruit-daebong-4", name: "대봉감", unit: "4kg", price: 12000, emoji: "🟠", use: ["drink"] },
+  { id: "fruit-apple-10-special", name: "안동 부사사과", unit: "10kg · 특", price: 28000, img: "apple", use: ["cake","drink"] },
+  { id: "fruit-apple-10-3", name: "안동 부사사과", unit: "10kg · 상 3번", price: 18000, img: "apple", use: ["cake","drink"] },
+  { id: "fruit-bansi-s", name: "반시", unit: "5kg · S 사이즈", price: 7000, emoji: "🟠", use: ["drink"] },
+  { id: "fruit-bansi-m", name: "반시", unit: "5kg · M 사이즈", price: 9900, emoji: "🟠", use: ["drink"] },
+  { id: "fruit-dragonfruit", name: "화이트 용과", unit: "4개", price: 9900, emoji: "🐉", use: ["drink","brunch"] },
+  { id: "fruit-tangerine-seogwipo-m", name: "서귀포 감귤 (B급)", unit: "5kg · M 사이즈", price: 12000, img: "tangerine", use: ["drink"] },
+  { id: "fruit-tangerine-seogwipo-s", name: "서귀포 감귤 (B급)", unit: "5kg · S 사이즈", price: 14000, img: "tangerine", use: ["drink"] },
+  { id: "fruit-tangerine-wimi-m", name: "위미 감귤", unit: "5kg · M 사이즈", price: 14500, img: "tangerine", use: ["drink"] },
+  { id: "fruit-tangerine-event-2l", name: "행사용 귤", unit: "5kg · 2L", price: 7900, img: "tangerine", use: ["drink"] },
+  /* 아래는 예전 박스 품목 (품절 · 관리자에서 연 것은 판매) */
   { id: "fruit-shine-muscat", name: "샤인머스캣", unit: "1박스 · 2kg", price: 8500, img: "shine", badge: "케이크 추천", use: ["cake"] },
   { id: "fruit-mango", name: "망고 (태국 남동마이)", unit: "5kg 1박스", price: 49600, img: "mango", use: ["cake", "drink"] },
   { id: "fruit-mango-apple", name: "애플망고 (페루)", unit: "5kg 1박스", price: 93000, img: "mango", use: ["cake"] },
   { id: "fruit-kiwi-gold-nz", name: "골드키위 (뉴질랜드)", unit: "5.8kg · 44과 1박스", price: 44000, img: "kiwi", use: ["cake", "drink"] },
-  { id: "fruit-kiwi-green", name: "그린키위 (국내산 참다래)", unit: "10kg · 65과 1박스", price: 23100, img: "kiwi", use: ["drink"] },
   { id: "fruit-lemon", name: "레몬", unit: "50개입", price: 25000, img: "lemon", badge: "업소추천", use: ["drink"], desc: "레모네이드·에이드·청" },
   { id: "fruit-lemon-box", name: "레몬 (칠레)", unit: "17kg · 140과 1박스", price: 55200, img: "lemon", use: ["drink"] },
   { id: "fruit-lime", name: "라임", unit: "36개입", price: 18000, emoji: "🍋", use: ["drink"] },
@@ -103,16 +127,12 @@ var DESSERT_FRUITS = [
   { id: "fruit-grapefruit-box", name: "자몽 (남아공)", unit: "15kg · 35~45과 1박스", price: 61000, img: "grapefruit", use: ["drink"] },
   { id: "fruit-cheongjamong", name: "청자몽 (미국 메로골드)", unit: "15kg 1박스", price: 45000, emoji: "🍊", use: ["drink"] },
   { id: "fruit-orange", name: "오렌지", unit: "1박스 · 18kg", price: 58400, img: "orange", use: ["drink"], desc: "생오렌지주스" },
-  { id: "fruit-banana", name: "바나나", unit: "12/14발 1박스 · 약 13kg · 필리핀/베트남산", price: 16500, img: "banana", badge: "인기", use: ["drink", "brunch"], desc: "바나나라떼·스무디·브런치" },
-  { id: "fruit-pineapple", name: "골드파인애플", unit: "6수 1박스", price: 43000, img: "pineapple", use: ["drink", "cake"] },
   { id: "fruit-avocado", name: "아보카도", unit: "5.5kg · 25과 1박스", price: 47000, emoji: "🥑", use: ["brunch"] },
   { id: "fruit-green-grape", name: "청포도 (미국 오텀킹)", unit: "8.6kg 1박스", price: 92000, emoji: "🍇", use: ["cake"] },
   { id: "fruit-grape-red", name: "적포도 (미국 크림슨)", unit: "8.6kg 1박스", price: 65000, emoji: "🍇", use: ["brunch", "cake"] },
   { id: "fruit-hwanggeum-5", name: "황금향 (제주)", unit: "5kg 1박스", price: 16200, img: "goldenhwang", use: ["drink"] },
   { id: "fruit-mandarin", name: "감귤 (조생)", unit: "1박스 · 10kg", price: 9700, img: "tangerine", use: ["drink"] },
   { id: "fruit-melon", name: "메론", unit: "4수 1박스", price: 28000, emoji: "🍈", use: ["cake", "drink"] },
-  { id: "fruit-dragonfruit", name: "용과 (베트남)", unit: "5kg 1박스", price: 18100, emoji: "🐉", use: ["drink", "brunch"] },
-  { id: "fruit-pomegranate", name: "석류 (미국)", unit: "5.5kg · 11수 1박스", price: 49000, img: "pomegranate", use: ["drink"] },
   { id: "fruit-apple-3", name: "안동 사과", unit: "20kg · 상 3번", price: 40000, img: "apple", use: ["cake", "drink"], desc: "사과파이·애플시나몬·생과일주스" },
   { id: "fruit-pear", name: "신고배", unit: "15kg 1박스", price: 35000, img: "pear", use: ["drink", "kitchen"] },
   { id: "fruit-tomato-1", name: "완숙 토마토", unit: "5kg · 1번", price: 15100, img: "tomato", use: ["brunch", "kitchen"], desc: "시기상 A급이 아닙니다" }
@@ -246,6 +266,8 @@ BULK_VEGETABLES.forEach(function(p){
 var ON_SALE = ["berry-won-3x3x4", "berry-won-3x4x5", "berry-4x5", "berry-3x4", "berry-3x3-2dan", "berry-3x5", "berry-schi-4", "berry-schi-1kg"];
 /* 11/29 반곡점 야채·계란·두부·콩나물 단가표 기준 판매 중 */
 ON_SALE = ON_SALE.concat(["daily-egg-king","daily-egg-special","veg-onion","veg-cabbage-green","veg-garlic","veg-carrot","veg-scallion","veg-lettuce","veg-leaf-lettuce","veg-leaf-lettuce-2","veg-cabbage","veg-bell-pepper","veg-hot-pepper","veg-crunch-pepper","veg-enoki","veg-potato-l","veg-potato-xl","veg-potato-xxl","veg-cucumber","veg-chapchapi","veg-chapchapi-big","veg-sweet-potato","veg-eggplant","veg-squash","veg-oyster-mushroom","veg-baby-cabbage","veg-chicory","veg-garlic-stem","veg-ground-garlic","veg-ground-ginger","veg-curly-sprouts","veg-soy-sprouts","veg-mung-sprouts","veg-tofu","veg-chive-500","veg-spinach-bunch","veg-spinach-box","veg-garland","veg-water-dropwort","veg-eolgari","veg-yeolmu","veg-bokchoy","veg-romaine","veg-kale","veg-vitamin","veg-red-cabbage","veg-musun","veg-musun-m","veg-parsley","veg-parsley-it","veg-broccoli","veg-broccoli-kr","veg-cauliflower","veg-celery","veg-celery-bunch","veg-radish","veg-chives","veg-chives-peeled","veg-red-pepper","veg-ggari-pepper","veg-ggari-4kg","veg-paprika-red","veg-paprika-yellow","veg-onion-peeled","veg-lotus-root","veg-burdock","veg-burdock-shred","veg-beet","veg-king-oyster","veg-shiitake","veg-shiitake-b","veg-button-mushroom","veg-buna-shimeji","veg-sweet-pumpkin","veg-zucchini","veg-cucumber-chwi","veg-cherry-tomato","veg-tofu-pan","veg-gosari","veg-doraji","veg-danggwi","veg-red-chard","veg-mixed-rose","veg-radicchio","veg-yuchae"]);
+/* 11/29 밤 과일 도매가 */
+ON_SALE = ON_SALE.concat(["fruit-shine-3kg-6","fruit-pineapple","fruit-banana","fruit-pomegranate","fruit-kiwi-green","fruit-dragonfruit","fruit-shine-3kg-4","fruit-pineapple-1","fruit-banana-box-a","fruit-banana-1-b","fruit-banana-1-a","fruit-kiwi-gold-kr","fruit-tomato-23-b","fruit-tomato-black","fruit-daebong-4","fruit-bansi-s","fruit-bansi-m","fruit-apple-10-special","fruit-apple-10-3","fruit-tangerine-seogwipo-m","fruit-tangerine-seogwipo-s","fruit-tangerine-wimi-m","fruit-tangerine-event-2l"]);
 PRODUCTS.forEach(function(p){ p.soldout = ON_SALE.indexOf(p.id) < 0; });
 /* 파는 품목이 각 구분 맨 위에 오게 (같은 구분 안에서 순서만 바꿈) */
 PRODUCTS = PRODUCTS.map(function(p, i){ return { p: p, i: i }; })
