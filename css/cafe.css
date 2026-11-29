@@ -187,3 +187,9 @@ body.noscroll{overflow:hidden}
 .is-close{display:block;width:100%;height:46px;margin-top:12px;border-radius:12px;font-size:14.5px;font-weight:800;color:var(--ink2);background:#F1F4F8}
 /* 고정된 머리말(검색·업종 줄) 밑으로 제목이 숨지 않게 */
 .recsec,.allsec,.listsec{scroll-margin-top:230px}
+/* 배송 지역 선택 (2026-11-30) */
+.areachips{display:flex;gap:8px;margin:0 0 10px}
+.areachips button{flex:1;display:flex;flex-direction:column;align-items:flex-start;gap:2px;padding:10px 12px;border-radius:12px;border:1.5px solid #DDE1E4;background:#fff;font-size:14px;font-weight:800;color:#333;text-align:left}
+.areachips button i{font-style:normal;font-size:12px;font-weight:700;color:#777}
+.areachips button.on{border-color:#E8344E;background:#FFF2F4;color:#C81E3A}
+.areachips button.on i{color:#C81E3A}
