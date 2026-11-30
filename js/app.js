@@ -170,7 +170,9 @@ function thumbHtml(p, cls){
     inner = '<span class="pemo" aria-hidden="true">' + (p.emoji || (CATS[p.cat] && CATS[p.cat].emoji) || "🥬") + '</span>';
   }
   var badge = "";
-  if (!cls && p.badge){
+  if (!cls && p.mwfAfternoonOnly){
+    badge = '<span class="pbadge mwf">오후배송</span>';
+  } else if (!cls && p.badge){
     badge = '<span class="pbadge ' + (p.badge === "인기" ? "hot" : "pick") + '">' + esc(p.badge) + '</span>';
   }
   return '<div class="' + (cls || "pthumb") + tone + '">' + inner + badge + '</div>';
@@ -198,6 +200,7 @@ function prodRowHtml(p){
     +   '<p class="punit">' + esc(p.unit) + '</p>'
     +   '<h3 class="pname">' + esc(p.name) + ' <span class="price-kind ' + (p.priceType === "estimate" ? 'estimate' : 'fixed') + '">' + (p.priceType === "estimate" ? '예상' : '확정') + '</span></h3>'
     +   (p.priceType === "estimate" ? '<p class="price-note">예상 단가, 확정 후 안내</p>' : (p.validUntil ? '<p class="price-note">' + esc(p.validUntil) + ' 납품분까지 유효</p>' : ''))
+    +   (p.mwfAfternoonOnly ? '<p class="pmwf">🗓 월·수·금 오후배송 · 오전불가</p>' : '')
     +   (isPreorder(p) ? '<p class="pdesc">🕙 전날 오후 10시 이전 발주 상품</p>' : '')
     +   (p.desc ? '<p class="pdesc">' + esc(p.desc) + '</p>' : '')
     +   (p.stockLeft != null && !p.soldout ? '<p class="price-note pstock">남은 수량 ' + p.stockLeft + '개</p>' : '')
@@ -479,13 +482,14 @@ function renderCart(){
     btn.textContent = "품목을 담아 주세요";
     return;
   }
-  var h = '<section class="clines">';
+  var h = mwfBannerHtml() + '<section class="clines">';
   lines.forEach(function(l){
     h += '<article class="cline" data-pid="' + esc(l.p.id) + '">'
       +   thumbHtml(l.p, "cth")
       +   '<div class="cinfo">'
       +     '<h3>' + esc(l.p.name) + '</h3>'
       +     '<p class="cunit">' + esc(l.p.unit) + '</p>'
+      +     (l.p.mwfAfternoonOnly ? '<p class="pmwf sm">월·수·금 오후배송 · 오전불가</p>' : '')
       +     (l.p.priceType === "estimate" ? '<p class="price-note">예상 단가, 확정 후 안내</p>' : '')
       +     '<div class="cbot">'
       +       stepperHtml(l.p.id, l.qty, "sm")
@@ -539,6 +543,64 @@ function earliestFrom(off){
   return kstDate(off);
 }
 function earliestDate(){ return earliestFrom(cutoffPassed() ? 2 : 1); }
+
+/* ── 태금유통 등 월·수·금 오후배송 전용 상품 (2026-11-30 사장님) ──
+   mwfAfternoonOnly 인 품목이 장바구니에 1개라도 있으면
+   받는 날짜는 월·수·금만, 배송 시간대는 오후만 고를 수 있습니다 (오전 배송 불가).
+   그런 품목이 없으면 지금까지처럼 아무 요일·오전 시간대도 그대로 고를 수 있습니다. */
+var MWF_DAYS = [1, 3, 5];                 /* 월·수·금 */
+var MWF_SLOTS = ["13-15", "15-17"];       /* 오후 1~3시 · 오후 3~5시 */
+function cartHasMwf(){
+  for (var id in state.cart){ var p = byId(id); if (p && !p.soldout && state.cart[id] > 0 && p.mwfAfternoonOnly) return true; }
+  return false;
+}
+function isMwfDay(ymd){ return MWF_DAYS.indexOf(weekdayOf(ymd)) > -1; }
+function mwfEarliestDate(){
+  var off = cutoffPassed() ? 2 : 1;
+  while (off < 15 && (isNoDeliveryDay(kstDate(off)) || !isMwfDay(kstDate(off)))) off++;
+  return kstDate(off);
+}
+/* 받는 날짜의 가장 빠른 날 — 월·수·금 상품이 있으면 월·수·금 중에서 고릅니다 */
+function earliestPick(){ return cartHasMwf() ? mwfEarliestDate() : earliestDate(); }
+/* 희망 수령 시간에 오전이 적혀 있는지 (월·수·금 오후배송과 어긋나는지 확인용) */
+function wishIsMorning(s){
+  var t = String(s || "");
+  if (/오전|아침|새벽/.test(t)) return true;
+  var m = t.match(/([0-9]{1,2})\s*시/);
+  if (m){ var h = Number(m[1]); if (h >= 1 && h <= 11) return true; }
+  return false;
+}
+function mwfBannerHtml(){
+  if (!cartHasMwf()) return "";
+  return '<div class="mwfnote" role="note">'
+    + '<b>🗓 이 주문은 월·수·금 오후에만 배달돼요</b>'
+    + '<span>오전 배송이 안 되는 상품(<b>태금유통 수입과일</b>)이 담겨 있어 <b>월·수·금 오후 1~5시</b>에만 받을 수 있어요. 다른 날이나 오전에 받으시려면 그 상품을 빼 주세요.</span>'
+    + '</div>';
+}
+function chipDateLabel(ymd){
+  var p = String(ymd || "").split("-");
+  if (p.length !== 3) return "";
+  var d = new Date(Number(p[0]), Number(p[1]) - 1, Number(p[2]));
+  return (d.getMonth() + 1) + "/" + d.getDate() + "(" + ["일", "월", "화", "수", "목", "금", "토"][d.getDay()] + ")";
+}
+/* 받는 날짜 빠른 선택 — 월·수·금 상품이 담겼을 때만 보이고, 화·목·토·일은 누를 수 없게 둡니다 */
+function renderDateChips(){
+  var box = $("#fDateChips");
+  if (!box) return;
+  if (!cartHasMwf()){ box.innerHTML = ""; box.hidden = true; return; }
+  var cur = fieldVal("#fDate"), base = cutoffPassed() ? 2 : 1, h = "", shown = 0, mwfShown = 0;
+  for (var off = base; off < base + 14; off++){
+    var ymd = kstDate(off), ok = isMwfDay(ymd) && !isNoDeliveryDay(ymd);
+    /* 앞 일주일은 비활성 날짜까지 보여 주고, 그 뒤로는 월·수·금이 3개 모일 때까지만 */
+    if (shown >= 6 && (!ok || mwfShown >= 3)) break;
+    h += '<button type="button" data-date="' + ymd + '"' + (ok ? "" : ' disabled') + ' class="' + (cur === ymd ? "on" : (ok ? "" : "off")) + '">'
+      + chipDateLabel(ymd) + '</button>';
+    shown++;
+    if (ok) mwfShown++;
+  }
+  box.innerHTML = h;
+  box.hidden = false;
+}
 function dateLabel(ymd){
   var p = String(ymd || "").split("-");
   if (p.length !== 3) return "";
@@ -596,7 +658,9 @@ function renderWishChips(){
   var box = $("#wishChips");
   if (!box) return;
   var cur = fieldVal("#fWish");
-  box.innerHTML = WISH_CHIPS.map(function(c){
+  /* 월·수·금 오후배송이면 오후 시간대 칩만 보여 줍니다 */
+  var chips = cartHasMwf() ? WISH_CHIPS.filter(function(c){ return c.h < 0 || c.h >= 13; }) : WISH_CHIPS;
+  box.innerHTML = chips.map(function(c){
     var on = cur === c.t;
     return '<button type="button" data-wish="' + esc(c.t) + '" data-wish-h="' + c.h + '" class="' + (on ? "on" : "") + '" aria-pressed="' + on + '">' + esc(c.t) + '</button>';
   }).join("");
@@ -634,15 +698,22 @@ function renderCheckout(){
   $("#ckMin").innerHTML = minBoxHtml(true);
   $("#ckMin").hidden = !catRequirements().length;
 
-  var dIn = $("#fDate");
-  var min = earliestDate();
-  dIn.min = min;
-  if (!dIn.value || dIn.value < min) dIn.value = min;
-  $("#fDateHint").textContent = cutoffPassed()
-    ? "밤 10시가 지나 확정 아닌 야채가 있어 " + dateLabel(min) + "부터 받을 수 있어요 · 그 야채를 빼면 " + dateLabel(earliestFrom(1)) + "에 받을 수 있어요"
-    : "지금 주문하면 " + dateLabel(min) + "에 받을 수 있어요 (확정 아닌 야채는 밤 10시 마감 · 일요일은 배달 쉼)";
+  /* 월·수·금 오후배송 상품이 담겨 있으면 장바구니와 주문서 위에 안내를 띄웁니다 */
+  var mwf = cartHasMwf();
+  if ($("#ckMwf")) $("#ckMwf").innerHTML = mwfBannerHtml();
 
-  if (!$("#fTime").value) $("#fTime").value = "07-09";
+  var dIn = $("#fDate");
+  var min = earliestPick();
+  dIn.min = min;
+  /* 월·수·금 상품이 있으면 월·수·금이 아닌 날(화·목·토·일)은 가장 빠른 월·수·금으로 맞춥니다 */
+  if (!dIn.value || dIn.value < min || isNoDeliveryDay(dIn.value) || (mwf && !isMwfDay(dIn.value))) dIn.value = min;
+  $("#fDateHint").textContent = mwf
+    ? "월·수·금 오후배송 상품이 담겨 있어 받는 날은 월·수·금만 고를 수 있어요 · 가장 빠른 날 " + dateLabel(min) + " 오후"
+    : (cutoffPassed()
+      ? "밤 10시가 지나 확정 아닌 야채가 있어 " + dateLabel(min) + "부터 받을 수 있어요 · 그 야채를 빼면 " + dateLabel(earliestFrom(1)) + "에 받을 수 있어요"
+      : "지금 주문하면 " + dateLabel(min) + "에 받을 수 있어요 (확정 아닌 야채는 밤 10시 마감 · 일요일은 배달 쉼)");
+  renderDateChips();
+  renderTimeOptions();
 
   var ok = canOrder();
   var btn = $("#payBtn");
@@ -653,9 +724,16 @@ function renderCheckout(){
 }
 function renderTimeOptions(){
   var sel = $("#fTime");
+  if (!sel) return;
+  var prev = String(sel.value || ""), mwf = cartHasMwf();
   var h = '<option value="">받는 시간을 골라 주세요</option>';
-  TIMES.forEach(function(t){ h += '<option value="' + t.v + '">' + t.label + '</option>'; });
+  TIMES.forEach(function(t){
+    var off = mwf && MWF_SLOTS.indexOf(t.v) < 0;   /* 월·수·금 오후배송은 오전 시간대를 고를 수 없습니다 */
+    h += '<option value="' + t.v + '"' + (off ? ' disabled' : '') + '>' + t.label + (off ? ' · 월·수·금 오후배송은 오후만' : '') + '</option>';
+  });
   sel.innerHTML = h;
+  if (mwf) sel.value = MWF_SLOTS.indexOf(prev) > -1 ? prev : MWF_SLOTS[0];
+  else sel.value = (prev && timeLabel(prev)) ? prev : "07-09";
   renderWishChips();
 }
 function fieldVal(id){ var el = $(id); return el ? String(el.value || "").trim() : ""; }
@@ -700,9 +778,10 @@ function validate(f){
   ok = mark("#fManager", f.manager.length > 0) && ok;
   ok = mark("#fPhone", f.phone.replace(/[^0-9]/g, "").length >= 9) && ok;
   ok = mark("#fAddr", f.addr.length >= 5) && ok;
-  ok = mark("#fDate", !!f.date && f.date >= earliestDate() && !isNoDeliveryDay(f.date)) && ok;
-  ok = mark("#fTime", !!f.time) && ok;
-  ok = mark("#fWish", f.wish.length > 0) && ok;
+  var mwf = cartHasMwf();
+  ok = mark("#fDate", !!f.date && f.date >= earliestPick() && !isNoDeliveryDay(f.date) && !(mwf && !isMwfDay(f.date))) && ok;
+  ok = mark("#fTime", !!f.time && !(mwf && MWF_SLOTS.indexOf(f.time) < 0)) && ok;
+  ok = mark("#fWish", f.wish.length > 0 && !(mwf && wishIsMorning(f.wish))) && ok;
   if (f.receiptType !== "none"){
     var digits = String(f.receiptNo || "").replace(/[^0-9]/g, "");
     ok = mark("#fReceiptNo", digits.length >= 10) && ok;
@@ -721,10 +800,13 @@ function validate(f){
     toast(!f.agree ? "주문 조건 확인에 체크해 주세요" : "미수금 불가 · 당일 결제 원칙에 동의해 주세요");
   }
   if (!ok && firstBad){
+    var msg = "주문 정보를 확인해 주세요";
+    if (firstBad === $("#fWish")) msg = (mwf && wishIsMorning(f.wish)) ? "월·수·금 오후배송 상품이 있어 오전 수령은 어려워요 · 오후로 적어 주세요" : "희망 수령 시간을 골라 주시거나 직접 적어 주세요";
+    else if (firstBad === $("#fDate")) msg = (f.date && isNoDeliveryDay(f.date)) ? "일요일은 배달이 쉬어요 · 다른 날을 골라 주세요" : ((mwf && f.date && !isMwfDay(f.date)) ? "월·수·금 오후배송 상품이 있어 월·수·금만 받을 수 있어요" : "받는 날짜를 확인해 주세요");
+    else if (firstBad === $("#fTime")) msg = mwf ? "월·수·금 오후배송 상품은 오후 1~5시 시간대만 고를 수 있어요" : "받는 시간을 골라 주세요";
+    else if (firstBad === $("#fReceiptNo")) msg = (f.receiptType === "income" ? "현금영수증 휴대폰번호를 확인해 주세요" : "사업자번호 10자리를 확인해 주세요");
     firstBad.focus();
-    toast(firstBad === $("#fWish") ? "희망 수령 시간을 골라 주시거나 직접 적어 주세요" : (firstBad === $("#fDate") && f.date && isNoDeliveryDay(f.date)) ? "일요일은 배달이 쉬어요 · 다른 날을 골라 주세요" : firstBad === $("#fReceiptNo")
-      ? (f.receiptType === "income" ? "현금영수증 휴대폰번호를 확인해 주세요" : "사업자번호 10자리를 확인해 주세요")
-      : "주문 정보를 확인해 주세요");
+    toast(msg);
   }
   return ok;
 }
@@ -800,7 +882,7 @@ function submitOrder(){
       showGate(null, BLOCKED_MSG);
       return;
     }
-    if (f.date < earliestDate()){ toast("받는 날짜를 다시 확인해 주세요 · " + dateLabel(earliestDate()) + "부터 받을 수 있어요"); renderCheckout(); return; }
+    if (f.date < earliestPick()){ toast("받는 날짜를 다시 확인해 주세요 · " + dateLabel(earliestPick()) + "부터 받을 수 있어요"); renderCheckout(); return; }
     placeOrder(f);
   });
 }
@@ -817,6 +899,7 @@ function placeOrder(f){
       pid: l.p.id, oi: 0, qty: l.qty,
       name: l.p.name, unit: l.p.unit, opt: "",
       price: l.price, sum: l.sum, priceType: l.p.priceType === "estimate" ? "estimate" : "fixed", preorder: isPreorder(l.p),
+      mwf: !!l.p.mwfAfternoonOnly,
       validUntil: l.p.validUntil || "", maxPrice: l.condition.maxPrice, anyPrice: l.condition.anyPrice,
       excluded: l.excluded, excludeReason: l.excluded ? "가격 초과로 제외" : ""
     };
@@ -830,6 +913,8 @@ function placeOrder(f){
     slot: (f.date === kstDate(1) ? "tomorrow_am" : "bulk_" + String(f.date).replace(/-/g, "")),
     slotLabel: slotLabel, eta: slotLabel,
     deliverDate: f.date, deliverTime: f.time,
+    /* 월·수·금 오후배송 전용 상품이 포함된 주문인지 (사장님 화면·기록용) */
+    mwfAfternoon: cartHasMwf(),
     wishTime: f.wish,             /* 희망 수령 시간 (손님이 고르거나 직접 적은 값) */
     sub: sum, disc: 0, pay: "무통장입금", total: sum,
     name: f.shop + " (" + f.manager + ")",
@@ -897,6 +982,7 @@ function renderDone(ord, saved){
     + '<div class="drow"><span>주문번호</span><b class="dno">' + esc(ord.no) + '</b>'
     +   '<button type="button" class="dcopy" data-copy-order="' + esc(ord.no) + '">복사</button></div>'
     + '<div class="drow"><span>받는 날</span><b>' + esc(ord.slotLabel) + '</b></div>'
+    + (ord.mwfAfternoon ? '<div class="drow"><span>배송 안내</span><b>월·수·금 오후배송 상품 포함</b></div>' : '')
     + (ord.wishTime ? '<div class="drow"><span>희망 수령</span><b>' + esc(ord.wishTime) + '</b></div>' : '')
     + '<div class="drow"><span>상호</span><b>' + esc(ord.shopName) + ' · ' + esc(ord.manager) + '</b></div>'
     + (ord.bizNo ? '<div class="drow"><span>사업자번호</span><b>' + esc(ord.bizNo) + '</b></div>' : '')
@@ -1144,19 +1230,27 @@ function wireShop(){
     var el = $(id);
     el.addEventListener("input", function(){ el.classList.remove("bad"); });
   });
-  $("#fDate").addEventListener("change", function(){ $("#fDate").classList.remove("bad"); });
+  $("#fDate").addEventListener("change", function(){ $("#fDate").classList.remove("bad"); if (typeof renderDateChips === "function") renderDateChips(); });
   $("#fTime").addEventListener("change", function(){ $("#fTime").classList.remove("bad"); });
   $("#fAgree").addEventListener("change", function(){ $("#agreeBox").classList.remove("bad"); });
   $("#fPayAgree").addEventListener("change", function(){ $("#payAgreeBox").classList.remove("bad"); });
   /* 희망 수령 시간 — 칩을 누르면 칸에 채우고 받는 시간대도 맞춰 줍니다 · 직접 적어도 됩니다 */
   $("#fWish").addEventListener("input", function(){ $("#fWish").classList.remove("bad"); renderWishChips(); });
+  /* 월·수·금 오후배송일 때 받는 날짜 빠른 선택칩 — 월·수·금만 눌립니다 */
+  if ($("#fDateChips")) $("#fDateChips").addEventListener("click", function(e){
+    var b = e.target.closest ? e.target.closest("[data-date]") : null;
+    if (!b || b.disabled) return;
+    $("#fDate").value = b.getAttribute("data-date");
+    $("#fDate").classList.remove("bad");
+    renderDateChips();
+  });
   $("#wishChips").addEventListener("click", function(e){
     var b = e.target.closest ? e.target.closest("[data-wish]") : null;
     if (!b) return;
     $("#fWish").value = b.getAttribute("data-wish");
     $("#fWish").classList.remove("bad");
     var slot = slotForHour(Number(b.getAttribute("data-wish-h")));
-    if (slot){ $("#fTime").value = slot; $("#fTime").classList.remove("bad"); }
+    if (slot && (!cartHasMwf() || MWF_SLOTS.indexOf(slot) > -1)){ $("#fTime").value = slot; $("#fTime").classList.remove("bad"); }
     renderWishChips();
   });
   /* 밤 10시(확정 아닌 야채 마감) · 자정 재개를 열어 둔 화면에도 반영합니다 */

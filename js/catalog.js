@@ -138,6 +138,48 @@ var DESSERT_FRUITS = [
   { id: "fruit-tomato-1", name: "완숙 토마토", unit: "5kg · 1번", price: 15100, img: "tomato", use: ["brunch", "kitchen"], desc: "시기상 A급이 아닙니다" }
 ];
 
+/* 🚚 태금유통(수입도매사) 단가표 — 2026-11-30 사장님 단가표 기준 '상장가 + 1,000원'
+   ※ 이 35종은 태금유통에서 월·수·금 오후에만 들어옵니다 → 월·수·금 오후배송 전용(오전 배송 불가).
+      mwfAfternoonOnly: true 인 품목이 장바구니에 있으면 받는 날짜는 월·수·금, 시간대는 오후만 고를 수 있습니다 (app.js).
+   ※ 상장가 칸이 비어 있던 3종 — (제주산) 골드키위10kg 혼합 · (호주) 72(18kg)(카라카라) · (호주) 72,(18kg) 직판 52,000 — 는 가격을 임의로 넣지 않고 넣지 않았습니다. */
+var TAEGEUM_FRUITS = [
+  { id: "tg-banana-ozbe",         name: "(베트남) 오즈베 바나나",              unit: "6H, 12P · 13kg",        price: 26000, img: "banana",       use: ["drink", "brunch"] },
+  { id: "tg-pineapple-honey-6",   name: "(필리핀) 허니디럭스 파인애플 6수",     unit: "6수 1박스",              price: 41000, img: "pineapple",    use: ["drink", "cake"] },
+  { id: "tg-pineapple-honey-57",  name: "(필리핀) 허니디럭스 파인애플 5·7수",  unit: "5·7수 1박스",            price: 39000, img: "pineapple",    use: ["drink", "cake"] },
+  { id: "tg-grape-autumnking",    name: "(미국) 오텀킹 청포도",                unit: "8.6kg",                  price: 90000, emoji: "🍇",         use: ["cake"] },
+  { id: "tg-grape-crimson",       name: "(미국) 엘리슨 크림슨 적포도",          unit: "8.6kg",                  price: 63000, emoji: "🍇",         use: ["cake", "brunch"] },
+  { id: "tg-grape-adora",         name: "(미국) 아도라 블랙포도",              unit: "8.6kg",                  price: 72000, emoji: "🍇",         use: ["cake"] },
+  { id: "tg-mango-namdongs",      name: "(태국) 남동마이 망고",                unit: "5kg · 12·14·16과",       price: 67000, img: "mango",        use: ["cake", "drink"] },
+  { id: "tg-mango-apple-peru",    name: "(페루) 애플망고",                     unit: "5kg · 11H",              price: 91000, img: "mango",        use: ["cake"] },
+  { id: "tg-cheongjamong",        name: "(미국) 메로골드 청자몽",              unit: "15kg · 27과",            price: 43000, emoji: "🍊",         use: ["drink"] },
+  { id: "tg-grapefruit-35",       name: "(남아공) 자몽 35과",                  unit: "15kg · 35과",            price: 59000, img: "grapefruit",   use: ["drink"] },
+  { id: "tg-grapefruit-45",       name: "(남아공) 자몽 45과",                  unit: "15kg · 45과",            price: 59000, img: "grapefruit",   use: ["drink"] },
+  { id: "tg-lemon-chile",         name: "(칠레) 레몬",                         unit: "17kg · 140과",           price: 48000, img: "lemon",        use: ["drink"] },
+  { id: "tg-dragonfruit-white",   name: "(베트남) 백용과",                     unit: "5kg · 9·10과",           price: 24000, emoji: "🐉",         use: ["drink", "brunch"] },
+  { id: "tg-blueberry-chile",     name: "(칠레) 생블루베리",                   unit: "125g×12팩 · 16mm",       price: 41000, img: "blueberry",    use: ["cake", "brunch"] },
+  { id: "tg-mandarin-s",          name: "(제주도) 고당도 밀감 S",              unit: "5kg",                    price: 34000, img: "tangerine",    use: ["drink"] },
+  { id: "tg-mandarin-m",          name: "(제주도) 고당도 밀감 M",              unit: "5kg",                    price: 32000, img: "tangerine",    use: ["drink"] },
+  { id: "tg-mandarin-l",          name: "(제주도) 고당도 밀감 L",              unit: "5kg",                    price: 27000, img: "tangerine",    use: ["drink"] },
+  { id: "tg-mandarin-2l",         name: "(제주도) 고당도 밀감 2L",             unit: "5kg",                    price: 24000, img: "tangerine",    use: ["drink"] },
+  { id: "tg-kiwi-pack-green",     name: "제스프리 뉴질랜드 그린키위 팩",       unit: "10×4알×2팩",             price: 50000, img: "kiwi",         use: ["cake", "drink"] },
+  { id: "tg-kiwi-green-kr-65",    name: "(국내산) 참다래 65과",                unit: "10kg · 65과",            price: 52000, img: "kiwi",         use: ["cake", "drink"] },
+  { id: "tg-kiwi-green-kr-85",    name: "(국내산) 참다래 85과",                unit: "10kg · 85과",            price: 48000, img: "kiwi",         use: ["drink"] },
+  { id: "tg-kiwi-green-kr-95",    name: "(국내산) 참다래 95과",                unit: "10kg · 95과",            price: 45000, img: "kiwi",         use: ["drink"] },
+  { id: "tg-kiwi-green-nz-85",    name: "(뉴질랜드) 그린키위 85과",            unit: "10kg · 85과",            price: 60000, img: "kiwi",         use: ["cake", "drink"] },
+  { id: "tg-kiwi-gold-nz-44",     name: "(뉴질랜드) 골드키위 44과",            unit: "5.8kg · 44과",           price: 42000, img: "kiwi",         use: ["cake", "drink"] },
+  { id: "tg-kiwi-gold-jeju-31",   name: "(제주도) 골드키위 31과",              unit: "5.8kg · 31과",           price: 68000, img: "kiwi",         use: ["cake"] },
+  { id: "tg-kiwi-gold-jeju-44",   name: "(제주도) 골드키위 44과",              unit: "5.8kg · 44과",           price: 62000, img: "kiwi",         use: ["cake"] },
+  { id: "tg-orange-navel-56",     name: "(호주) 네이블 오렌지 56과",           unit: "18kg · 56과",            price: 69000, img: "orange",       use: ["drink"] },
+  { id: "tg-orange-navel-72",     name: "(호주) 네이블 오렌지 72과",           unit: "18kg · 72과",            price: 67000, img: "orange",       use: ["drink"] },
+  { id: "tg-hwanggeum-68",        name: "(제주도) 황금향 6×8봉",               unit: "6×8봉",                  price: 35000, img: "goldenhwang",  use: ["drink"] },
+  { id: "tg-hwanggeum-3",         name: "(제주도) 황금향 3kg",                 unit: "3kg · 9~13과",           price: 18000, img: "goldenhwang",  use: ["drink"] },
+  { id: "tg-hwanggeum-5",         name: "(제주도) 황금향 5kg",                 unit: "5kg · 23~28과",          price: 23000, img: "goldenhwang",  use: ["drink"] },
+  { id: "tg-avocado-chile",       name: "(칠레) 아보카도",                     unit: "5.5kg · 25과",           price: 45000, emoji: "🥑",         use: ["brunch"] },
+  { id: "tg-coconut",             name: "(베트남) 코코넛",                     unit: "9개입",                  price: 27000, emoji: "🥥",         use: ["drink"] },
+  { id: "tg-pomegranate-8",       name: "(미국) 석류 8수",                     unit: "5.5kg · 8수",            price: 47000, img: "pomegranate",  use: ["drink"] },
+  { id: "tg-pomegranate-11",      name: "(미국) 석류 11수",                    unit: "5.5kg · 11수",           price: 52000, img: "pomegranate",  use: ["drink"] }
+];
+
 /* 🥚 계란 — 임시 가격 (사장님 확정 전) */
 var EGGS = [
   { id: "daily-egg-king", name: "왕란", unit: "30구 1판", price: 6000, img: "egg", badge: "행사중", use: ["cake", "brunch", "kitchen"], desc: "베이킹·브런치 · 판 없이 알만" },
@@ -254,6 +296,14 @@ var BRUNCH_VEG = ["veg-lettuce", "veg-leaf-lettuce", "veg-leaf-lettuce-2", "veg-
 var PRODUCTS = [];
 BERRIES.forEach(function(p){ p.cat = "berry"; PRODUCTS.push(p); });
 DESSERT_FRUITS.forEach(function(p){ p.cat = "fruit"; PRODUCTS.push(p); });
+/* 🚚 태금유통 수입과일 35종 — 월·수·금 오후배송 전용 (오전 배송 불가) */
+TAEGEUM_FRUITS.forEach(function(p){
+  p.cat = "fruit"; p.supplier = "태금유통";
+  p.mwfAfternoonOnly = true;
+  p.badge = "월·수·금 오후배송";
+  p.desc = "오전 배송 불가 · 월/수/금 오후 배송 상품";
+  PRODUCTS.push(p);
+});
 EGGS.forEach(function(p){ p.cat = "daily"; PRODUCTS.push(p); });
 BULK_VEGETABLES.forEach(function(p){
   if (DAILY_FROM_VEG.indexOf(p.id) > -1){ p.cat = "daily"; p.use = ["kitchen"]; }
@@ -268,6 +318,8 @@ var ON_SALE = ["berry-won-3x3x4", "berry-won-3x4x5", "berry-4x5", "berry-3x4", "
 ON_SALE = ON_SALE.concat(["daily-egg-king","daily-egg-special","veg-onion","veg-cabbage-green","veg-garlic","veg-carrot","veg-scallion","veg-lettuce","veg-leaf-lettuce","veg-leaf-lettuce-2","veg-cabbage","veg-bell-pepper","veg-hot-pepper","veg-crunch-pepper","veg-enoki","veg-potato-l","veg-potato-xl","veg-potato-xxl","veg-cucumber","veg-chapchapi","veg-chapchapi-big","veg-sweet-potato","veg-eggplant","veg-squash","veg-oyster-mushroom","veg-baby-cabbage","veg-chicory","veg-garlic-stem","veg-ground-garlic","veg-ground-ginger","veg-curly-sprouts","veg-soy-sprouts","veg-mung-sprouts","veg-tofu","veg-chive-500","veg-spinach-bunch","veg-spinach-box","veg-garland","veg-water-dropwort","veg-eolgari","veg-yeolmu","veg-bokchoy","veg-romaine","veg-kale","veg-vitamin","veg-red-cabbage","veg-musun","veg-musun-m","veg-parsley","veg-parsley-it","veg-broccoli","veg-broccoli-kr","veg-cauliflower","veg-celery","veg-celery-bunch","veg-radish","veg-chives","veg-chives-peeled","veg-red-pepper","veg-ggari-pepper","veg-ggari-4kg","veg-paprika-red","veg-paprika-yellow","veg-onion-peeled","veg-lotus-root","veg-burdock","veg-burdock-shred","veg-beet","veg-king-oyster","veg-shiitake","veg-shiitake-b","veg-button-mushroom","veg-buna-shimeji","veg-sweet-pumpkin","veg-zucchini","veg-cucumber-chwi","veg-cherry-tomato","veg-tofu-pan","veg-gosari","veg-doraji","veg-danggwi","veg-red-chard","veg-mixed-rose","veg-radicchio","veg-yuchae"]);
 /* 11/29 밤 과일 도매가 */
 ON_SALE = ON_SALE.concat(["fruit-shine-3kg-6","fruit-pineapple","fruit-banana","fruit-pomegranate","fruit-kiwi-green","fruit-dragonfruit","fruit-shine-3kg-4","fruit-pineapple-1","fruit-banana-box-a","fruit-banana-1-b","fruit-banana-1-a","fruit-kiwi-gold-kr","fruit-tomato-23-b","fruit-tomato-black","fruit-daebong-4","fruit-bansi-s","fruit-bansi-m","fruit-apple-10-special","fruit-apple-10-3","fruit-tangerine-seogwipo-m","fruit-tangerine-seogwipo-s","fruit-tangerine-wimi-m","fruit-tangerine-event-2l"]);
+/* 11/30 태금유통 단가표 35종 — 상장가 + 1,000원 (바로 판매) */
+ON_SALE = ON_SALE.concat(TAEGEUM_FRUITS.map(function(p){ return p.id; }));
 PRODUCTS.forEach(function(p){ p.soldout = ON_SALE.indexOf(p.id) < 0; });
 /* 파는 품목이 각 구분 맨 위에 오게 (같은 구분 안에서 순서만 바꿈) */
 PRODUCTS = PRODUCTS.map(function(p, i){ return { p: p, i: i }; })

@@ -548,6 +548,7 @@ function prodRowHtml(p){
     +       '<span class="pm-kind ' + (p.priceType === "estimate" ? 'estimate' : 'fixed') + '">' + (p.priceType === "estimate" ? '예상' : '확정') + '</span>'
     +       (p.validUntil ? '<span class="pm-date">~ ' + esc(p.validUntil) + '</span>' : '')
     +       (p.stock != null ? '<span class="pm-date">재고 ' + p.stockLeft + '개</span>' : '')
+    +       (p.mwfAfternoonOnly ? '<span class="pm-chg">🗓 월·수·금 오후배송</span>' : '')
     +       (prodEdited(p.id) ? '<span class="pm-chg">수정됨</span>' : '')
     +       '<span class="pm-cat">' + esc(prodCatLabel(p)) + '</span></div>'
     +   '</div>'
