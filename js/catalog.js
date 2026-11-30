@@ -74,14 +74,14 @@ var USES = [
 ];
 
 /* 🍓 딸기·베리 — 반곡점 주력. 2026-11-29 사장님 확정 도매가표 (500g 1팩 · 스치 1kg)
-   원형 3×3~4 12,800 · 원형 3×4~5 11,000 · 4×5 2단 11,500 · 3×4 2단 11,000 · 3×3 2단 9,500 · 3×5 2단 9,500 · 스치 4번 18,000 · 스치 2번 22,800 */
+   원형 3×3~4 12,800 · 원형 3×4~5 11,000 · 4×5 11,500 · 3×4 11,000 · 3×3 9,500 · 3×5 9,500 · 스치 4번 18,000 · 스치 2번 22,800 */
 var BERRIES = [
   { id: "berry-won-3x3x4", name: "원형 딸기 3×3~4", unit: "500g 1팩", price: 12800, img: "strawberry", badge: "도매가", use: ["cake"], desc: "원형 트레이 3×3~4 · 가장 큰 사이즈 · 홀케이크 위 데코용" },
   { id: "berry-won-3x4x5", name: "원형 딸기 3×4~5", unit: "500g 1팩", price: 11000, img: "strawberry", badge: "도매가", use: ["cake"], desc: "원형 트레이 3×4~5 · 쇼트케이크·컵과일 데코에" },
-  { id: "berry-4x5", name: "딸기 4×5 2단", unit: "500g 1팩", price: 11500, img: "strawberry", badge: "도매가", use: ["drink", "cake"], desc: "4×5 2단 · 라떼·청·케이크 속에 두루" },
-  { id: "berry-3x4", name: "딸기 3×4 2단", unit: "500g 1팩", price: 11000, img: "strawberry", badge: "도매가", use: ["cake"], desc: "3×4 2단 · 모양이 고른 편 · 케이크 속·샌드에" },
-  { id: "berry-3x3-2dan", name: "딸기 3×3 2단", unit: "500g 1팩", price: 9500, img: "strawberry", use: ["cake", "drink"], desc: "3×3 2단 · 타르트·컵과일 가성비" },
-  { id: "berry-3x5", name: "딸기 3×5 2단", unit: "500g 1팩", price: 9500, img: "strawberry", use: ["drink"], desc: "3×5 2단 · 라떼·청·주스용 가성비" },
+  { id: "berry-4x5", name: "딸기 4×5", unit: "500g 1팩", price: 11500, img: "strawberry", badge: "도매가", use: ["drink", "cake"], desc: "4×5 · 라떼·청·케이크 속에 두루" },
+  { id: "berry-3x4", name: "딸기 3×4", unit: "500g 1팩", price: 11000, img: "strawberry", badge: "도매가", use: ["cake"], desc: "3×4 · 모양이 고른 편 · 케이크 속·샌드에" },
+  { id: "berry-3x3-2dan", name: "딸기 3×3", unit: "500g 1팩", price: 9500, img: "strawberry", use: ["cake", "drink"], desc: "3×3 · 타르트·컵과일 가성비" },
+  { id: "berry-3x5", name: "딸기 3×5", unit: "500g 1팩", price: 9500, img: "strawberry", use: ["drink"], desc: "3×5 · 라떼·청·주스용 가성비" },
   { id: "berry-schi-4", name: "스치 4번", unit: "1kg", price: 18000, img: "strawberry", use: ["drink", "cake"], desc: "스치딸기 4번 · 1kg · 주스·청 대량용" },
   { id: "berry-schi-1kg", name: "스치 2번", unit: "1kg", price: 22800, img: "strawberry", badge: "업소추천", use: ["drink", "cake"], desc: "스치딸기 2번 · 1kg · 생과일·생크림 케이크에" },
   { id: "berry-box-2kg", name: "딸기 업소용", unit: "1박스 · 2kg", price: 46100, img: "strawberry", use: ["cake", "drink"], desc: "겨울 시즌 · 디저트·음료 대량 사용" },
@@ -349,17 +349,16 @@ function stockInt(v){ var n = Number(v); return (v != null && String(v).trim() !
 /* 한 번에 담을 수 있는 최대 수량 (재고를 넣은 품목은 남은 수량까지) */
 function stockCap(p){ return (p && p.stockLeft != null) ? Math.min(99, p.stockLeft) : 99; }
 
-/* ── 이름 단수 보정 (2026-12-01 사장님: 4×5 는 1단이 아니라 2단이다) ──
-   공용 DB 에 사장님이 붙인 이름(예: "딸기 4×5 [특가]")이 그대로 저장돼 있으면
-   단수 표기가 빠지거나 옛 "1단"이 남는다. 아래 품목은 이름에 단수가 없을 때만 2단을 채운다.
-   사장님이 페이지에서 이름을 직접 고치면(2단이 들어간 이름) 그 이름이 그대로 이긴다. */
-var NAME_FIX = {
-  "berry-4x5": function(nm){
-    if (!nm || nm.indexOf("2단") > -1) return nm;
-    nm = nm.replace("1단", "2단");
-    return nm.indexOf("2단") > -1 ? nm : nm.replace("4×5", "4×5 2단");
-  }
-};
+/* ── 이름 단수 제거 (2026-12-01 사장님: "그냥 단 없애버려") ──
+   공용 DB 에 옛 이름(예: "딸기 4×5 1단 [특가]")이 남아 있어도 화면에는 단수를 쓰지 않는다.
+   아래 품목은 DB 이름이든 기본 이름이든 "1단"·"2단"을 지우고 [특가] 같은 표기는 그대로 둔다. */
+var NAME_FIX = {};
+["berry-4x5", "berry-3x4", "berry-3x3-2dan", "berry-3x5"].forEach(function(id){
+  NAME_FIX[id] = function(nm){
+    if (!nm) return nm;
+    return String(nm).replace(/\s*[12]단/g, "").replace(/\s{2,}/g, " ").trim();
+  };
+});
 function catalogApply(items, updatedAt){
   catalogOverrides = (items && typeof items === "object") ? items : {};
   if (updatedAt != null) catalogUpdatedAt = Number(updatedAt || 0);
