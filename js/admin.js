@@ -78,7 +78,7 @@ function pullBlocked(){
       renderNums();
     }).catch(function(){});
 }
-function pullAll(){ return Promise.all([pullOrders(), pullBlocked()]); }
+function pullAll(){ return isStaff() ? pullOrders() : Promise.all([pullOrders(), pullBlocked()]); }
 
 function renderSyncTime(){
   var el = $("#syncTime");
@@ -168,6 +168,7 @@ function rowHtml(k, v, copyLabel, copyValue){
 }
 
 function actsHtml(o){
+  if (isStaff()) return "";   /* 직원 — 보기 전용: 상태 변경·취소·입금·차단·삭제 버튼을 만들지 않습니다 */
   var st = statusOf(o), h = "";
   if (st === "received"){
     h += '<button class="pri" type="button" data-act="delivering" data-id="' + esc(o._id) + '">🛵 배달 시작</button>';
@@ -246,8 +247,9 @@ function orderCardHtml(o){
       : '💸 미수 (입금 전) · 당일 결제 원칙' + (o.payRuleAgreed ? ' — 손님 동의함' : '')) + '</p>';
   }
   if (o.memo) h += '<p class="omemo">📝 ' + esc(o.memo) + '</p>';
-  if (state.slotEdit === o._id) h += slotEditorHtml(o);
-  h += '<div class="oacts">' + actsHtml(o) + '</div>';
+  if (state.slotEdit === o._id && !isStaff()) h += slotEditorHtml(o);
+  var acts = actsHtml(o);
+  if (acts) h += '<div class="oacts">' + acts + '</div>';
   h += '</article>';
   return h;
 }
@@ -351,6 +353,7 @@ function slotEditorHtml(o){
     + '</div>';
 }
 function saveSlot(o, ymd, tv){
+  if (isStaff()) return;
   if (!o || state.busy[o._id]) return;
   if (!/^\d{4}-\d{2}-\d{2}$/.test(String(ymd || ""))){ toast("날짜를 골라 주세요"); return; }
   var label = aDateLabel(ymd) + " " + aTimeLabel(tv);
@@ -391,6 +394,7 @@ function markBusy(id, on){
   $$('.oacts button[data-id="' + String(id).replace(/["\\]/g, "") + '"]').forEach(function(b){ b.disabled = !!on; });
 }
 function setStatus(o, next){
+  if (isStaff()) return;
   if (!o || state.busy[o._id]) return;
   markBusy(o._id, true);
   var data = orderPayload(o, { status: next, statusAt: Date.now() });
@@ -411,6 +415,7 @@ function setStatus(o, next){
 }
 /* 입금 확인 / 미수로 되돌리기 — 주문 data 의 paid 만 바꿉니다 (상태·금액은 그대로) */
 function setPaid(o, paid){
+  if (isStaff()) return;
   if (!o || state.busy[o._id]) return;
   markBusy(o._id, true);
   var extra = { paid: !!paid, paidAt: paid ? Date.now() : null };
@@ -430,6 +435,7 @@ function setPaid(o, paid){
   });
 }
 function deleteOrder(o){
+  if (isStaff()) return;
   if (!o || state.busy[o._id]) return;
   if (!confirmTwice("del:" + o._id)){ toast("한 번 더 누르면 목록에서 지웁니다"); return; }
   markBusy(o._id, true);
@@ -462,6 +468,7 @@ function bizFormat(v){
   return d.slice(0, 3) + "-" + d.slice(3, 5) + "-" + d.slice(5);
 }
 function addBlocked(bizNo, shopName, reason){
+  if (isStaff()) return Promise.reject(new Error("보기 전용 계정이라 차단을 바꿀 수 없어요"));
   var d = bizDigits(bizNo);
   if (d.length !== 10) return Promise.reject(new Error("사업자등록번호 10자리를 적어 주세요"));
   return sbCall(SB_BLOCKED, {
@@ -471,6 +478,7 @@ function addBlocked(bizNo, shopName, reason){
   }).then(function(){ return pullBlocked(); });
 }
 function blockFromOrder(o){
+  if (isStaff()) return;
   if (!o) return;
   var d = bizDigits(o.bizNo);
   if (d.length !== 10){ toast("이 주문에는 사업자등록번호가 없어 차단할 수 없어요"); return; }
@@ -480,6 +488,7 @@ function blockFromOrder(o){
     .catch(function(err){ toast((err && err.message) || "차단하지 못했어요"); });
 }
 function unblock(bizNo){
+  if (isStaff()) return;
   var d = bizDigits(bizNo);
   if (!confirmTwice("unblk:" + d)){ toast("한 번 더 누르면 차단을 풀어 줍니다"); return; }
   sbCall(SB_BLOCKED + "?biz_no=eq." + encodeURIComponent(bizNo), { method: "DELETE" })
@@ -542,7 +551,7 @@ function prodRowHtml(p){
     +       (prodEdited(p.id) ? '<span class="pm-chg">수정됨</span>' : '')
     +       '<span class="pm-cat">' + esc(prodCatLabel(p)) + '</span></div>'
     +   '</div>'
-    +   '<button class="pm-btn" type="button" data-pm="edit" data-pid="' + esc(p.id) + '">수정</button>'
+    +   (isStaff() ? "" : '<button class="pm-btn" type="button" data-pm="edit" data-pid="' + esc(p.id) + '">수정</button>')
     + '</div>'
     + (state.prodEdit === p.id ? prodFormHtml(p) : '')
     + '</div>';
@@ -568,12 +577,15 @@ function renderProdAdmin(){
   if (!box) return;
   var units = PROD_UNITS.map(function(u){ return '<option value="' + esc(u) + '"></option>'; }).join("");
   box.innerHTML = '<datalist id="pmUnits">' + units + '</datalist>'
-    + '<p class="pm-lead">단가를 <b>확정</b> 또는 <b>예상</b>으로 표시하고, 최고 단가·무조건 수령 기본값을 정할 수 있어요. 손님은 주문서에서 품목별 조건을 바꿀 수 있습니다.</p>'
+    + '<p class="pm-lead">' + (isStaff()
+        ? '품목 이름·용량·단가·판매 여부를 볼 수 있어요. <b>보기 전용</b>이라 고치실 수는 없습니다.'
+        : '단가를 <b>확정</b> 또는 <b>예상</b>으로 표시하고, 최고 단가·무조건 수령 기본값을 정할 수 있어요. 손님은 주문서에서 품목별 조건을 바꿀 수 있습니다.') + '</p>'
     + '<input id="prodQ" class="pm-q" type="search" placeholder="품목 찾기 (예: 양파, 오이, 딸기)" value="' + esc(state.prodQ) + '" autocomplete="off">'
     + '<div id="prodRows"></div>';
   renderProdRows();
 }
 function repriceOpenOrders(ids){
+  if (isStaff()) return Promise.resolve({ updated: 0, issues: 0, failed: 0 });
   var wanted = {};
   ids.forEach(function(id){ wanted[id] = true; });
   var result = { updated: 0, issues: 0, failed: 0 }, chain = Promise.resolve();
@@ -619,6 +631,7 @@ function repriceOpenOrders(ids){
    바뀌었을 때만 공용 DB에 조용히 저장합니다. 사장님 화면이 열려 있을 때 주문을 불러올 때마다 돕니다. */
 var stockSyncing = false;
 function stockSync(){
+  if (isStaff()) return;   /* 직원은 재고 자동 차감(DB 쓰기)도 하지 않습니다 */
   if (stockSyncing || state.prodSaving || typeof sbOn === "function" && !sbOn()) return;
   var changed = false, items = {};
   for (var k in catalogOverrides) items[k] = catalogOverrides[k];
@@ -654,6 +667,7 @@ function stockSync(){
   }).catch(function(){}).then(function(){ stockSyncing = false; });
 }
 function prodPush(items, okMsg){
+  if (isStaff()) return;
   if (state.prodSaving) return;
   state.prodSaving = true;
   var updatedAt = Date.now();
@@ -693,6 +707,7 @@ function prodPush(items, okMsg){
   });
 }
 function prodSave(id){
+  if (isStaff()) return;
   var f = document.querySelector('.pm-form[data-form="' + String(id).replace(/["\\]/g, "") + '"]');
   if (!f || state.prodSaving) return;
   var name = String((f.querySelector('[data-pmf="name"]') || {}).value || "").trim();
@@ -734,6 +749,7 @@ function prodSave(id){
   prodPush(items, "저장했어요");
 }
 function prodResetDefault(id){
+  if (isStaff()) return;
   if (!catalogOverrides[id]){ toast("이미 기본값이에요"); return; }
   if (!confirmTwice("pmdef:" + id)){ toast("한 번 더 누르면 기본값으로 되돌립니다"); return; }
   var items = {};
@@ -743,6 +759,7 @@ function prodResetDefault(id){
 
 /* ── 탭 ─────────────────────────────────────── */
 function setTab(tab){
+  if (isStaff() && (tab === "blocked" || tab === "reco")) return;   /* 직원은 주문·품목·단가만 봅니다 */
   state.tab = tab;
   $$("#tabs button").forEach(function(b){ b.classList.toggle("on", b.getAttribute("data-tab") === tab); });
   $("#tabOrders").hidden = tab !== "orders";
@@ -948,6 +965,7 @@ function onAuthFail(){
 function endAuth(msg){
   var s = authReadSession();
   var tok = s && s.access_token;
+  roleCache = null;
   if (authTimer){ clearInterval(authTimer); authTimer = null; }
   if (pollTimer){ clearInterval(pollTimer); pollTimer = null; }
   authClearSession();
@@ -979,10 +997,13 @@ function doLogin(){
   });
 }
 
-/* ── 관리자 명단 (2026-11-29 보안 강화) ──
-   명단에 있는 이메일(또는 Supabase app_metadata.role = "admin")만 들어온다.
-   명단에 없는 계정은 주문을 하나도 불러오지 않고 바로 로그아웃시킨다. */
+/* ── 관리자·직원 명단 (2026-11-30 직원 보기 전용 추가) ──
+   사장님(admin): 명단에 있는 이메일 또는 Supabase app_metadata.role = "admin" — 모든 기능.
+   직원(staff): 명단에 있는 이메일 또는 app_metadata.role = "staff" — 주문·품목·단가 조회만.
+   명단에 없는 계정은 주문을 하나도 불러오지 않고 바로 로그아웃시킵니다.
+   DB 도 같은 기준(app_role())으로 bulk_orders 는 직원 SELECT 만, app_state 는 직원 SELECT 만 허용합니다. */
 var ADMIN_EMAILS = ["admin@huns-fruit.kr", "hhh3350@naver.com"];
+var STAFF_EMAILS = ["daon1531@naver.com", "daon1531@huns-fruit.kr"];
 function jwtClaims(tok){
   try {
     var p = String(tok || "").split(".")[1].replace(/-/g, "+").replace(/_/g, "/");
@@ -990,19 +1011,45 @@ function jwtClaims(tok){
     return JSON.parse(decodeURIComponent(escape(atob(p))));
   } catch(e){ return {}; }
 }
-function isAllowedAdmin(){
+var roleCache = null;   /* 로그인 세션에서 한 번만 계산 */
+function authRole(){
+  if (roleCache !== null) return roleCache;
   var s = authReadSession();
   var c = jwtClaims(s && s.access_token);
   var email = String(c.email || (s && s.email) || "").toLowerCase();
   var app = c.app_metadata || {};
-  return ADMIN_EMAILS.indexOf(email) > -1 || app.role === "admin";
+  var r = "";
+  if (ADMIN_EMAILS.indexOf(email) > -1 || app.role === "admin") r = "admin";
+  else if (STAFF_EMAILS.indexOf(email) > -1 || app.role === "staff") r = "staff";
+  roleCache = r;
+  return r;
+}
+function isAdmin(){ return authRole() === "admin"; }
+function isStaff(){ return authRole() === "staff"; }
+
+/* 직원 보기 전용 화면 — 상단 배지·안내를 켜고, 관리 탭(차단·업종별 추천)과 알림 안내를 숨깁니다.
+   수정·삭제·상태 변경 버튼은 actsHtml · prodRowHtml 에서 아예 그리지 않고,
+   쓰기 함수 입구에서도 isStaff() 로 한 번 더 막습니다. */
+function applyStaffMode(){
+  document.body.classList.add("staff");
+  var bar = $("#staffBar");
+  if (bar) bar.hidden = false;
+  var ntfy = $(".ntfy");
+  if (ntfy) ntfy.hidden = true;
+  ["blocked", "reco"].forEach(function(t){
+    var b = document.querySelector('#tabs button[data-tab="' + t + '"]');
+    if (b) b.hidden = true;
+  });
+  if (state.tab === "blocked" || state.tab === "reco") state.tab = "orders";
 }
 
 function bootAdmin(){
   if (booted) return;
-  if (!isAllowedAdmin()){ endAuth("이 계정은 관리자 페이지 권한이 없어요. 사장님께 문의해 주세요."); return; }
+  var role = authRole();
+  if (!role){ endAuth("이 계정은 사장님 페이지 권한이 없어요. 사장님께 문의해 주세요."); return; }
   booted = true;
   unlockApp();
+  if (role === "staff") applyStaffMode();
   bindApp();
   tickClock();
   if (clockTimer) clearInterval(clockTimer);
