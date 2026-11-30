@@ -564,10 +564,12 @@ function mwfEarliestDate(){
 function earliestPick(){ return cartHasMwf() ? mwfEarliestDate() : earliestDate(); }
 /* 희망 수령 시간에 오전이 적혀 있는지 (월·수·금 오후배송과 어긋나는지 확인용) */
 function wishIsMorning(s){
-  var t = String(s || "");
+  var t = String(s || "").replace(/\s+/g, "");
+  if (!t) return false;
   if (/오전|아침|새벽/.test(t)) return true;
-  var m = t.match(/([0-9]{1,2})\s*시/);
-  if (m){ var h = Number(m[1]); if (h >= 1 && h <= 11) return true; }
+  if (/오후|낮|점심|저녁|밤|아무/.test(t)) return false;
+  var m = t.match(/([0-9]{1,2})시/);
+  if (m){ var h = Number(m[1]); return h >= 1 && h <= 11; }
   return false;
 }
 function mwfBannerHtml(){
@@ -660,6 +662,9 @@ function renderWishChips(){
   var cur = fieldVal("#fWish");
   /* 월·수·금 오후배송이면 오후 시간대 칩만 보여 줍니다 */
   var chips = cartHasMwf() ? WISH_CHIPS.filter(function(c){ return c.h < 0 || c.h >= 13; }) : WISH_CHIPS;
+  /* 월·수·금 오후배송이면 직접 적기 예시도 오후로 */
+  var inp = $("#fWish");
+  if (inp) inp.placeholder = cartHasMwf() ? "직접 적기 · 예) 오후 2시쯤" : "직접 적기 · 예) 오전 8시 30분쯤";
   box.innerHTML = chips.map(function(c){
     var on = cur === c.t;
     return '<button type="button" data-wish="' + esc(c.t) + '" data-wish-h="' + c.h + '" class="' + (on ? "on" : "") + '" aria-pressed="' + on + '">' + esc(c.t) + '</button>';
