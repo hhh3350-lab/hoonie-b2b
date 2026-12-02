@@ -340,3 +340,17 @@ body.locked{background:#0B1220}
 .opay.ok{background:#E7F7EF;color:#12805C}
 .opay.due{background:#FFF5F5;color:#B42318;border:1px solid #F7C6C1}
 .oacts button.paid{background:#1D4ED8;border-color:#1D4ED8;color:#fff}
+
+/* ── 새 상품 등록 · 숨김 (2026-12-02) ── */
+.pm-add{display:block;width:100%;height:48px;margin:0 0 10px;border-radius:11px;border:1.5px dashed #2AC1BC;background:#F3FBFA;color:#159C97;font-size:15px;font-weight:800}
+.pm-newform{border:1.5px solid #2AC1BC;border-radius:12px;padding:12px;margin:0 0 12px;background:#fff}
+.pm-newform h3{margin:0 0 8px;font-size:15px;font-weight:800}
+.pm-note{margin:4px 0 8px;font-size:12px;color:#777;line-height:1.5}
+.pm-btns{display:flex;flex-direction:column;gap:6px;flex:0 0 auto}
+.pm-btn.hide{background:#fff;border:1.5px solid #E4E6E8;color:#777}
+.pm-btn.show{background:#FFF8E6;border:1.5px solid #F4C04E;color:#8A5400}
+.pm-new{font-size:11px;font-weight:800;padding:1px 6px;border-radius:6px;background:#E8F8F7;color:#159C97}
+.pm-hid{font-size:11px;font-weight:800;padding:1px 6px;border-radius:6px;background:#FEECEB;color:#B42318}
+.pmitem.hid .pm-main{opacity:.55}
+.pm-btns .pm-btn{min-width:66px;height:40px;padding:0 8px;font-size:13.5px;white-space:nowrap}
+.pm{padding-right:10px}

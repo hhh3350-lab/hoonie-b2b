@@ -516,7 +516,7 @@ function prodHit(p, q){
 }
 function prodEdited(id){
   var o = catalogOverrides[id];
-  return !!(o && (o.name != null || o.unit != null || o.price != null || o.soldout != null || o.priceType != null || o.validUntil != null || o.maxPrice != null || o.anyPrice != null || o.stock != null));
+  return !!(o && (o.name != null || o.unit != null || o.price != null || o.soldout != null || o.priceType != null || o.validUntil != null || o.maxPrice != null || o.anyPrice != null || o.stock != null || o.hidden != null));
 }
 function prodFormHtml(p){
   return '<div class="pm-form" data-form="' + esc(p.id) + '">'
@@ -535,11 +535,11 @@ function prodFormHtml(p){
     + '<div class="pm-acts">'
     +   '<button class="ok" type="button" data-pm="save" data-pid="' + esc(p.id) + '">저장</button>'
     +   '<button class="ghost" type="button" data-pm="cancel" data-pid="' + esc(p.id) + '">취소</button>'
-    +   '<button class="reset" type="button" data-pm="default" data-pid="' + esc(p.id) + '">기본값</button>'
+    +   (p._custom ? '' : '<button class="reset" type="button" data-pm="default" data-pid="' + esc(p.id) + '">기본값</button>')
     + '</div></div>';
 }
 function prodRowHtml(p){
-  var h = '<div class="pmitem' + (state.prodEdit === p.id ? " open" : "") + '" data-pid="' + esc(p.id) + '">'
+  var h = '<div class="pmitem' + (state.prodEdit === p.id ? " open" : "") + (p.hidden ? " hid" : "") + '" data-pid="' + esc(p.id) + '">'
     + '<div class="pm' + (p.soldout ? " sold" : "") + '">'
     +   '<div class="pm-main">'
     +     '<div class="pm-t"><b>' + esc(p.name) + '</b><em class="pm-unit">' + esc(p.unit) + '</em></div>'
@@ -549,10 +549,13 @@ function prodRowHtml(p){
     +       (p.validUntil ? '<span class="pm-date">~ ' + esc(p.validUntil) + '</span>' : '')
     +       (p.stock != null ? '<span class="pm-date">재고 ' + p.stockLeft + '개</span>' : '')
     +       (p.mwfAfternoonOnly ? '<span class="pm-chg">🗓 월·수·금 오후배송</span>' : '')
-    +       (prodEdited(p.id) ? '<span class="pm-chg">수정됨</span>' : '')
+    +       (p.hidden ? '<span class="pm-hid">숨김 · 손님 화면에 안 보임</span>' : '')
+    +       (p._custom ? '<span class="pm-new">새 상품</span>' : (prodEdited(p.id) ? '<span class="pm-chg">수정됨</span>' : ''))
     +       '<span class="pm-cat">' + esc(prodCatLabel(p)) + '</span></div>'
     +   '</div>'
-    +   (isStaff() ? "" : '<button class="pm-btn" type="button" data-pm="edit" data-pid="' + esc(p.id) + '">수정</button>')
+    +   (isStaff() ? "" : '<div class="pm-btns"><button class="pm-btn" type="button" data-pm="edit" data-pid="' + esc(p.id) + '">수정</button>'
+    +     (p.hidden ? '<button class="pm-btn show" type="button" data-pm="show" data-pid="' + esc(p.id) + '">다시 보이기</button>'
+                    : '<button class="pm-btn hide" type="button" data-pm="hide" data-pid="' + esc(p.id) + '">숨기기</button>') + '</div>')
     + '</div>'
     + (state.prodEdit === p.id ? prodFormHtml(p) : '')
     + '</div>';
@@ -564,7 +567,8 @@ function renderProdRows(){
   var q = prodNorm(state.prodQ);
   var list = PRODUCTS.filter(function(p){ return prodHit(p, q); });
   var onSale = PRODUCTS.filter(function(p){ return !p.soldout; }).length;
-  var h = '<p class="pm-count">' + list.length + '개 품목 · 판매중 <b>' + onSale + '</b>개'
+  var hidN = PRODUCTS.filter(function(p){ return p.hidden; }).length;
+  var h = '<p class="pm-count">' + list.length + '개 품목 · 판매중 <b>' + onSale + '</b>개' + (hidN ? ' · 숨김 ' + hidN + '개' : '')
     + (q ? ' · ‘' + esc(state.prodQ) + '’ 찾은 결과' : '') + '</p>';
   if (!list.length){
     h += '<p class="pm-empty">찾는 품목이 없어요. 다른 이름으로 찾아 보세요.</p>';
@@ -572,6 +576,63 @@ function renderProdRows(){
     h += list.map(prodRowHtml).join("");
   }
   box.innerHTML = h;
+}
+/* ── 새 상품 등록 · 숨김 · 다시 보이기 (2026-12-02 사장님 요청) ──
+   새 상품은 공용 DB 품목 목록(CATALOG_DB_KEY)에 custom:true 로 들어가고, 손님 화면 같은 분류 맨 앞에 바로 보입니다.
+   숨기기는 상품을 지우지 않고 손님 화면에서만 뺍니다(주문 기록·가격은 그대로). '다시 보이기'로 되돌립니다. */
+var PROD_NEW_CATS = ["berry", "fruit", "veg", "daily"];
+function prodNewFormHtml(){
+  var cats = PROD_NEW_CATS.filter(function(c){ return CATS[c]; }).map(function(c){
+    return '<option value="' + c + '">' + esc(CATS[c].emoji + " " + CATS[c].label) + '</option>';
+  }).join("");
+  return '<div class="pm-form pm-newform" data-form="new">'
+    + '<h3>＋ 새 상품 등록</h3>'
+    + '<label class="pm-f"><span>이름 <i>필수</i></span><input type="text" data-pmn="name" maxlength="40" autocomplete="off" placeholder="예) 스치딸기 2번 [정품]"></label>'
+    + '<label class="pm-f"><span>용량·단위 <i>등급도 여기에 함께</i></span><input type="text" data-pmn="unit" maxlength="60" list="pmUnits" autocomplete="off" placeholder="예) 1kg"></label>'
+    + '<label class="pm-f"><span>가격 (원) <i>필수</i></span><input type="number" data-pmn="price" inputmode="numeric" min="0" step="100" placeholder="예) 18800"></label>'
+    + '<label class="pm-f"><span>분류</span><select data-pmn="cat">' + cats + '</select></label>'
+    + '<label class="pm-f"><span>재고 수량 <i>비우면 제한 없음</i></span><input type="number" data-pmn="stock" inputmode="numeric" min="0" step="1" placeholder="제한 없음"></label>'
+    + '<label class="pm-sale"><input type="checkbox" data-pmn="onsale" checked><span>바로 판매 <i>체크를 풀면 품절로 등록</i></span></label>'
+    + '<p class="pm-note">사진은 이름을 보고 자동으로 골라요(딸기·블루베리·망고 등). 맞는 사진이 없으면 색 타일로 보여요.</p>'
+    + '<div class="pm-acts"><button class="ok" type="button" data-pm="newsave" data-pid="new">등록</button>'
+    + '<button class="ghost" type="button" data-pm="newcancel" data-pid="new">취소</button></div></div>';
+}
+function prodNewSave(){
+  if (isStaff() || state.prodSaving) return;
+  var f = document.querySelector('.pm-form[data-form="new"]');
+  if (!f) return;
+  function v(k){ var el = f.querySelector('[data-pmn="' + k + '"]'); return el ? el : {}; }
+  var name = String(v("name").value || "").trim(), unit = String(v("unit").value || "").trim();
+  var price = Number(String(v("price").value || "").replace(/[^0-9]/g, ""));
+  var cat = PROD_NEW_CATS.indexOf(v("cat").value) > -1 ? v("cat").value : "fruit";
+  var stockRaw = String(v("stock").value || "").trim(), stock = stockRaw === "" ? null : Number(stockRaw);
+  var onsale = !!v("onsale").checked;
+  if (!name){ toast("이름을 적어 주세요"); return; }
+  if (!(price > 0)){ toast("가격을 숫자로 적어 주세요"); return; }
+  if (stock != null && (!isFinite(stock) || stock < 0 || Math.floor(stock) !== stock)){ toast("재고 수량은 0 이상 숫자로 적어 주세요"); return; }
+  var same = PRODUCTS.filter(function(p){ return prodNorm(p.name) === prodNorm(name) && prodNorm(p.unit) === prodNorm(unit || "1개"); })[0];
+  if (same && !confirmTwice("pmnewdup:" + prodNorm(name))){ toast("‘" + same.name + "’이(가) 이미 있어요. 한 번 더 누르면 그래도 등록합니다"); return; }
+  var id = cat + "-new-" + Date.now().toString(36);
+  var items = {};
+  for (var k in catalogOverrides) items[k] = catalogOverrides[k];
+  items[id] = { custom: true, cat: cat, name: name, unit: unit || "1개", price: Math.round(price), soldout: !onsale,
+                priceType: "fixed", validUntil: "", maxPrice: null, anyPrice: false, createdAt: Date.now() };
+  if (stock != null){ items[id].stock = stock; items[id].stockAt = Date.now(); items[id].stockLeft = stock; if (stock === 0) items[id].soldout = true; }
+  state.prodQ = "";
+  prodPush(items, "‘" + name + "’ 새 상품을 등록했어요");
+}
+function prodSetHidden(id, hide){
+  if (isStaff() || state.prodSaving) return;
+  var p = byId(id);
+  if (!p) return;
+  if (hide && !confirmTwice("pmhide:" + id)){ toast("한 번 더 누르면 ‘" + p.name + "’을(를) 손님 화면에서 숨겨요"); return; }
+  var items = {};
+  for (var k in catalogOverrides) items[k] = catalogOverrides[k];
+  var n = {}, o = items[id] || {};
+  for (var f in o) n[f] = o[f];
+  if (hide) n.hidden = true; else delete n.hidden;
+  if (Object.keys(n).length) items[id] = n; else delete items[id];
+  prodPush(items, hide ? "‘" + p.name + "’ 숨겼어요 · 손님 화면에 안 보여요" : "‘" + p.name + "’ 다시 보여요");
 }
 function renderProdAdmin(){
   var box = $("#prodAdmin");
@@ -581,6 +642,7 @@ function renderProdAdmin(){
     + '<p class="pm-lead">' + (isStaff()
         ? '품목 이름·용량·단가·판매 여부를 볼 수 있어요. <b>보기 전용</b>이라 고치실 수는 없습니다.'
         : '단가를 <b>확정</b> 또는 <b>예상</b>으로 표시하고, 최고 단가·무조건 수령 기본값을 정할 수 있어요. 손님은 주문서에서 품목별 조건을 바꿀 수 있습니다.') + '</p>'
+    + (isStaff() ? '' : (state.prodNew ? prodNewFormHtml() : '<button class="pm-add" type="button" data-pm="new" data-pid="new">＋ 새 상품 등록</button>'))
     + '<input id="prodQ" class="pm-q" type="search" placeholder="품목 찾기 (예: 양파, 오이, 딸기)" value="' + esc(state.prodQ) + '" autocomplete="off">'
     + '<div id="prodRows"></div>';
   renderProdRows();
@@ -676,7 +738,10 @@ function prodPush(items, okMsg){
   var becameFixed = [];
   PRODUCTS.forEach(function(p){
     var next = items[p.id] || {};
-    if (p.priceType === "estimate" && next.priceType !== "estimate") becameFixed.push(p.id);
+    /* 수정값이 없으면 코드 기본값을 따른다 — 기본이 '예상'인 품목을 다른 품목 저장 때마다 '확정'으로 오해해
+       열린 주문 단가를 바꾸던 문제 수정 (2026-12-02). 실제로 예상→확정으로 바뀐 품목만 재계산한다. */
+    var nextType = (next.priceType === "estimate" || next.priceType === "fixed") ? next.priceType : p._defPriceType;
+    if (p.priceType === "estimate" && nextType === "fixed") becameFixed.push(p.id);
   });
   var btn = document.querySelector('.pm-form [data-pm="save"]');
   if (btn){ btn.disabled = true; btn.textContent = "저장 중…"; }
@@ -689,6 +754,7 @@ function prodPush(items, okMsg){
     catalogWriteCache(items, updatedAt);
     state.prodSaving = false;
     state.prodEdit = null;
+    state.prodNew = false;            /* 새 상품 등록 폼은 저장이 끝난 뒤에만 닫는다 (실패하면 입력값 그대로) */
     renderProdAdmin();
     if (becameFixed.length){
       toast(okMsg + " · 단가 반영 후 주문을 확인합니다");
@@ -747,6 +813,8 @@ function prodSave(id){
     anyPrice: !!(anyPriceEl && anyPriceEl.checked) };
   for (var sk in stockFields) items[id][sk] = stockFields[sk];
   if (stock === 0) items[id].soldout = true;
+  /* 새 상품 정보(custom·분류·사진 등)와 숨김 표시는 고쳐도 그대로 둔다 */
+  ["custom", "cat", "img", "use", "desc", "badge", "hidden", "createdAt"].forEach(function(kf){ if (prevO[kf] != null) items[id][kf] = prevO[kf]; });
   prodPush(items, "저장했어요");
 }
 function prodResetDefault(id){
@@ -881,6 +949,11 @@ function bindApp(){
       if (!b) return;
       var act = b.getAttribute("data-pm"), id = b.getAttribute("data-pid");
       if (!id) return;
+      if (act === "new"){ state.prodNew = true; state.prodEdit = null; renderProdAdmin(); var nf = document.querySelector('[data-pmn="name"]'); if (nf) nf.focus(); return; }
+      if (act === "newcancel"){ state.prodNew = false; renderProdAdmin(); return; }
+      if (act === "newsave"){ prodNewSave(); return; }
+      if (act === "hide"){ prodSetHidden(id, true); return; }
+      if (act === "show"){ prodSetHidden(id, false); return; }
       if (act === "edit"){
         state.prodEdit = id;
         renderProdRows();

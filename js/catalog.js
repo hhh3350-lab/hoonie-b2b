@@ -359,9 +359,63 @@ var NAME_FIX = {};
     return String(nm).replace(/\s*[12]단/g, "").replace(/\s{2,}/g, " ").trim();
   };
 });
+/* ── 새로 등록한 상품 · 숨김 (2026-12-02 사장님 요청) ──
+   코드 목록(PRODUCTS)에 없는 id 가 공용 DB 에 이름·가격과 함께 있으면 '새 상품'으로 목록에 넣는다
+   (예: 사장님 페이지 '＋ 새 상품 등록', 또는 DB 에 직접 넣은 berry-schi-1kg-premium).
+   hidden:true 인 상품은 손님 화면 목록·검색·추천에서 빠지고(주문도 막힘), 사장님 화면에서는 '숨김'으로 보여 다시 보이게 할 수 있다. */
+var CODE_IDS = {};
+PRODUCTS.forEach(function(p){ CODE_IDS[p.id] = true; });
+var CUSTOM_IMG_BY_NAME = [[/딸기/, "strawberry"], [/블루베리/, "blueberry"], [/망고/, "mango"], [/샤인|포도/, "shine"], [/오렌지/, "orange"],
+  [/배$|신고배/, "pear"], [/황금향/, "goldenhwang"], [/귤|감귤|한라봉|천혜향|레드향/, "tangerine"], [/키위/, "kiwi"], [/사과/, "apple"],
+  [/감$|홍시|대봉|반시|단감/, "persimmon"], [/계란|달걀/, "egg"], [/석류/, "pomegranate"], [/양파/, "onion"], [/당근/, "carrot"], [/대파/, "daepa"],
+  [/양상추/, "lettuce"], [/상추/, "sangchu"], [/양배추/, "cabbage_green"], [/감자/, "potato"], [/오이/, "cucumber"], [/고구마/, "sweet_potato"]];
+function customCat(id, o){
+  if (o.cat && typeof CATS !== "undefined" && CATS[o.cat]) return o.cat;
+  var m = /^(berry|fruit|veg|daily)-/.exec(id);
+  return m ? m[1] : "fruit";
+}
+function customImg(o){
+  if (o.img && IMG[o.img]) return o.img;
+  var nm = String(o.name || "");
+  for (var i = 0; i < CUSTOM_IMG_BY_NAME.length; i++) if (CUSTOM_IMG_BY_NAME[i][0].test(nm)) return CUSTOM_IMG_BY_NAME[i][1];
+  return "";
+}
+function customValid(o){
+  var pr = Number(o && o.price);
+  return !!(o && typeof o === "object" && String(o.name || "").trim() && o.price != null && String(o.price).trim() !== "" && isFinite(pr) && pr > 0);
+}
+/* DB 의 새 상품을 PRODUCTS 에 넣거나 고치고, DB 에서 사라진 새 상품은 뺀다. 같은 분류의 맨 앞에 둔다(새 상품이 눈에 띄게). */
+function syncCustomProducts(items){
+  var keep = {};
+  Object.keys(items).forEach(function(id){
+    if (CODE_IDS[id] || !customValid(items[id])) return;
+    keep[id] = true;
+    var o = items[id], p = null;
+    for (var i = 0; i < PRODUCTS.length; i++) if (PRODUCTS[i].id === id){ p = PRODUCTS[i]; break; }
+    var cat = customCat(id, o);
+    if (!p){
+      p = { id: id, _custom: true };
+      var at = -1;
+      for (var j = 0; j < PRODUCTS.length; j++) if (PRODUCTS[j].cat === cat){ at = j; break; }
+      if (at < 0) PRODUCTS.push(p); else PRODUCTS.splice(at, 0, p);
+    }
+    p.cat = cat;
+    p.img = customImg(o);
+    p.use = Array.isArray(o.use) ? o.use.slice(0, 8) : (cat === "veg" || cat === "daily" ? ["kitchen"] : ["drink", "cake"]);
+    p.desc = String(o.desc || "");
+    p.badge = String(o.badge || "");
+    p._defName = String(o.name).trim(); p._defUnit = String(o.unit || "1개").trim() || "1개";
+    p._defPrice = Math.round(Number(o.price)); p._defSoldout = false;
+    p._defPriceType = "fixed"; p._defValidUntil = ""; p._defMaxPrice = null; p._defAnyPrice = false;
+  });
+  for (var k = PRODUCTS.length - 1; k >= 0; k--){
+    if (PRODUCTS[k]._custom && !keep[PRODUCTS[k].id]) PRODUCTS.splice(k, 1);
+  }
+}
 function catalogApply(items, updatedAt){
   catalogOverrides = (items && typeof items === "object") ? items : {};
   if (updatedAt != null) catalogUpdatedAt = Number(updatedAt || 0);
+  syncCustomProducts(catalogOverrides);
   PRODUCTS.forEach(function(p){
     var o = catalogOverrides[p.id] || {};
     var nm = (o.name == null) ? "" : String(o.name).trim();
@@ -381,8 +435,12 @@ function catalogApply(items, updatedAt){
     var left = stockInt(o.stockLeft);
     p.stockLeft = p.stock == null ? null : (left == null ? p.stock : Math.min(left, p.stock));
     if (p.stockLeft === 0) p.soldout = true;           /* 재고가 다 나가면 자동 품절 */
+    p.hidden = o.hidden === true;                       /* 숨긴 상품: 손님 화면에서 빠지고 주문도 안 됨 */
+    if (p.hidden) p.soldout = true;
   });
 }
+/* 손님 화면에 보여 줄 상품 (숨긴 상품 빼고) */
+function shopProducts(){ return PRODUCTS.filter(function(p){ return !p.hidden; }); }
 function catalogReadCache(){
   try {
     var d = JSON.parse(localStorage.getItem(CATALOG_CACHE_KEY) || "null");

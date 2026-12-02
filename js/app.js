@@ -225,14 +225,15 @@ function availFirst(list){
 /* 6. 전체 식자재 목록 — 검색어가 있으면 업종·분류와 관계없이 전체 상품에서 찾습니다 */
 function renderList(){
   var q = norm(state.q), all, title, g = groupDef(state.group) || GROUPS[0];
+  var prods = shopProducts();          /* 숨긴 상품은 손님 화면에서 뺀다 */
   if (q){
-    all = PRODUCTS;
+    all = prods;
     title = "전체 상품 검색 결과";
   } else if (g.key === "all"){
-    all = PRODUCTS;
+    all = prods;
     title = "전체";
   } else {
-    all = PRODUCTS.filter(function(p){ return groupOfProduct(p) === g.key; });
+    all = prods.filter(function(p){ return groupOfProduct(p) === g.key; });
     title = g.emoji + " " + g.label;
   }
   var shown = availFirst(all.filter(function(p){ return matches(p, q); }));
@@ -266,9 +267,9 @@ function renderEmpty(){
 function renderTabs(){
   var box = $("#tabs");
   if (!box) return;
-  var searching = !!norm(state.q), h = "";
+  var searching = !!norm(state.q), h = "", prods = shopProducts();
   GROUPS.forEach(function(g){
-    var n = g.key === "all" ? PRODUCTS.length : PRODUCTS.filter(function(p){ return groupOfProduct(p) === g.key; }).length;
+    var n = g.key === "all" ? prods.length : prods.filter(function(p){ return groupOfProduct(p) === g.key; }).length;
     if (!n) return;
     var on = !searching && state.group === g.key;
     h += '<button type="button" role="tab" data-group="' + g.key + '" class="' + (on ? "on" : "") + '" aria-selected="' + on + '">'
@@ -358,7 +359,7 @@ function renderRecoSec(searching){
       + '<div class="rp-chips">' + INDUSTRIES.map(function(x){ return '<button type="button" data-ind="' + x.key + '"><span aria-hidden="true">' + x.emoji + '</span>' + esc(x.short) + '</button>'; }).join("") + '</div></div>';
     return;
   }
-  var list = availFirst(recoOrder(ind.key).map(byId).filter(Boolean));
+  var list = availFirst(recoOrder(ind.key).map(byId).filter(function(p){ return p && !p.hidden; }));
   var more = list.length - RECO_SHOW;
   var shown = state.recoAll ? list : list.slice(0, RECO_SHOW);
   var h = '<div class="rec-head"><h2>' + ind.emoji + ' ' + esc(ind.short) + ' 추천 식자재</h2><span>' + list.length + '개</span></div>'
@@ -371,7 +372,7 @@ function renderDealSec(searching){
   var box = $("#dealSec");
   if (!box) return;
   var ind = industryOf(state.ind);
-  var list = (!searching && ind) ? availFirst(recoDeals(ind.key).map(byId).filter(Boolean)) : [];
+  var list = (!searching && ind) ? availFirst(recoDeals(ind.key).map(byId).filter(function(p){ return p && !p.hidden; })) : [];
   box.hidden = !list.length;
   if (!list.length){ box.innerHTML = ""; return; }
   var h = '<div class="rec-head"><h2>🔥 ' + esc(ind.short) + ' 특가</h2><span>' + list.length + '개</span></div>';
@@ -409,7 +410,7 @@ function bumpFreq(items, at){
 }
 function freqProducts(){
   var d = readFreq();
-  return Object.keys(d).filter(function(id){ return byId(id); })
+  return Object.keys(d).filter(function(id){ var p = byId(id); return p && !p.hidden; })
     .sort(function(a, b){ return (d[b].n - d[a].n) || (d[b].at - d[a].at); })
     .slice(0, 8).map(byId);
 }
